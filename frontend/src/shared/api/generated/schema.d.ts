@@ -11,7 +11,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Check API and database readiness */
+        /**
+         * Check API and database readiness
+         * @description Проверить доступность API и PostgreSQL реальным SELECT 1.
+         *
+         *     Публичная ручка без тела, заголовков авторизации и пользовательских параметров.
+         *     - request: контекст HTTP-запроса с requestId для ответа об ошибке.
+         *     - session: сессия БД, предоставляемая сервером; наружу параметры подключения не выдаются.
+         */
         get: operations["get_health"];
         put?: never;
         post?: never;
@@ -28,7 +35,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Csrf */
+        /**
+         * Csrf
+         * @description Выдать CSRF-токен для последующих запросов, изменяющих состояние.
+         *
+         *     Параметры:
+         *     - request: текущие cookie; действительный CSRF-токен используется повторно.
+         *     - response: HTTP-ответ для защищённой CSRF-cookie; сам токен также возвращается в JSON.
+         *     - service: настройки и часы авторизации, предоставляемые сервером.
+         */
         get: operations["csrf_api_v1_auth_csrf_get"];
         put?: never;
         post?: never;
@@ -47,7 +62,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register */
+        /**
+         * Register
+         * @description Начать регистрацию или продолжить неподтверждённую с исходным паролем.
+         *
+         *     Параметры:
+         *     - body: email — адрес для подтверждения; password — пароль от 12 до 128 символов.
+         *     - request: IP соединения для ограничения попыток.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Возвращает challengeId и сроки кода; подтверждённый email получает 409.
+         *     Требуются разрешённый Origin и X-CSRF-Token, совпадающий с подписанной cookie.
+         */
         post: operations["register_api_v1_auth_register_post"];
         delete?: never;
         options?: never;
@@ -64,7 +90,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify Email */
+        /**
+         * Verify Email
+         * @description Подтвердить почту одноразовым кодом и открыть сеанс.
+         *
+         *     Параметры:
+         *     - body: challengeId — ID запроса подтверждения; code — шесть цифр из письма.
+         *     - request: IP для лимитов и часы для срока cookie.
+         *     - response: HTTP-ответ для HttpOnly refresh-cookie; access-токен возвращается в JSON.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Требуются разрешённый Origin и X-CSRF-Token.
+         */
         post: operations["verify_email_api_v1_auth_verify_email_post"];
         delete?: never;
         options?: never;
@@ -81,7 +118,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resend */
+        /**
+         * Resend
+         * @description Отправить новый код подтверждения и сделать предыдущий недействительным.
+         *
+         *     Параметры:
+         *     - body: challengeId — ID начатого подтверждения; произвольный email не принимается.
+         *     - request: IP соединения для лимитов отправки.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Возвращает новый challengeId и сроки; действуют интервал отправки, Origin и CSRF.
+         */
         post: operations["resend_api_v1_auth_verification_resend_post"];
         delete?: never;
         options?: never;
@@ -98,7 +145,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Login */
+        /**
+         * Login
+         * @description Проверить пароль и открыть сеанс либо запросить подтверждение почты.
+         *
+         *     Параметры:
+         *     - body: email и password — учётные данные существующего аккаунта.
+         *     - request: IP для лимитов и часы для срока cookie.
+         *     - response: HTTP-ответ для refresh-cookie при успешном входе.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Неподтверждённая почта получает challenge без access-токена. Нужны Origin и CSRF.
+         */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
         options?: never;
@@ -115,7 +173,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Refresh */
+        /**
+         * Refresh
+         * @description Обновить access-токен и однократно заменить refresh-токен.
+         *
+         *     Параметры:
+         *     - request: HttpOnly ft_refresh cookie и IP для лимитов; токен в теле не принимается.
+         *     - response: HTTP-ответ для новой refresh-cookie с прежним предельным сроком сеанса.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Повтор использованного refresh отзывает сеанс. Требуются Origin и CSRF.
+         */
         post: operations["refresh_api_v1_auth_refresh_post"];
         delete?: never;
         options?: never;
@@ -132,7 +200,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Logout */
+        /**
+         * Logout
+         * @description Закрыть текущий сеанс и удалить refresh-cookie; повторный выход допустим.
+         *
+         *     Параметры:
+         *     - request: ft_refresh cookie определяет отзываемый сеанс; IP используется для лимитов.
+         *     - response: HTTP-ответ для удаления cookie.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Успешный ответ 204 без тела. Требуются Origin и CSRF.
+         */
         post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
         options?: never;
@@ -149,7 +227,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Forgot Password */
+        /**
+         * Forgot Password
+         * @description Начать восстановление пароля подтверждённого аккаунта.
+         *
+         *     Параметры:
+         *     - body: email — адрес аккаунта, на который отправляется код восстановления.
+         *     - request: IP соединения для лимитов отправки.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Возвращает challengeId и сроки; неизвестный email — 404, неподтверждённый — 409.
+         *     Требуются разрешённый Origin и X-CSRF-Token.
+         */
         post: operations["forgot_password_api_v1_auth_password_forgot_post"];
         delete?: never;
         options?: never;
@@ -166,7 +255,19 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reset Password */
+        /**
+         * Reset Password
+         * @description Сохранить новый пароль по одноразовому коду и отозвать все сеансы аккаунта.
+         *
+         *     Параметры:
+         *     - body: challengeId — ID восстановления; code — шесть цифр из письма;
+         *       newPassword — новый пароль от 12 до 128 символов.
+         *     - request: IP соединения для ограничения попыток кода.
+         *     - response: HTTP-ответ для удаления прежней refresh-cookie.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     После сброса нужен обычный вход. Требуются Origin и CSRF.
+         */
         post: operations["reset_password_api_v1_auth_password_reset_post"];
         delete?: never;
         options?: never;
@@ -181,9 +282,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
+        /**
+         * Me
+         * @description Получить профиль текущего пользователя и его версию в ETag.
+         *
+         *     Параметры:
+         *     - user: пользователь, проверенный по Bearer access-токену; чужой ID не принимается.
+         *     - response: HTTP-ответ, в который записывается ETag для последующего сохранения.
+         */
         get: operations["me_api_v1_users_me_get"];
-        /** Update Me */
+        /**
+         * Update Me
+         * @description Сохранить свои настройки, не затирая изменения из другого окна.
+         *
+         *     Параметры:
+         *     - body: displayName — имя; timezone — IANA-пояс; mealTimes — время приёмов в HH:mm.
+         *     - response: HTTP-ответ для новой версии ETag после сохранения.
+         *     - user: текущий пользователь, определённый по Bearer access-токену.
+         *     - service: сервис профиля, предоставляемый сервером.
+         *     - if_match: заголовок If-Match с ETag последнего GET /users/me; без него 428,
+         *       при несовпадении версии 412.
+         */
         put: operations["update_me_api_v1_users_me_put"];
         post?: never;
         delete?: never;
@@ -214,6 +333,7 @@ export interface components {
             /**
              * Challengeid
              * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
              */
             challengeId: string;
             /**
@@ -232,9 +352,13 @@ export interface components {
             /**
              * Challengeid
              * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
              */
             challengeId: string;
-            /** Code */
+            /**
+             * Code
+             * @description Одноразовый шестизначный код из письма
+             */
             code: string;
         };
         /** CsrfResponse */
@@ -247,6 +371,7 @@ export interface components {
             /**
              * Email
              * Format: email
+             * @description Email аккаунта; пробелы по краям и регистр нормализуются
              */
             email: string;
         };
@@ -268,11 +393,13 @@ export interface components {
             /**
              * Email
              * Format: email
+             * @description Email аккаунта; пробелы по краям и регистр нормализуются
              */
             email: string;
             /**
              * Password
              * Format: password
+             * @description Текущий пароль аккаунта
              */
             password: string;
         };
@@ -298,10 +425,17 @@ export interface components {
         };
         /** ProfileRequest */
         ProfileRequest: {
-            /** Displayname */
+            /**
+             * Displayname
+             * @description Отображаемое имя; пробелы по краям удаляются
+             */
             displayName: string;
-            /** Timezone */
+            /**
+             * Timezone
+             * @description Часовой пояс IANA, например Europe/Moscow
+             */
             timezone: string;
+            /** @description Время приёмов пищи по умолчанию в местном времени HH:mm */
             mealTimes: components["schemas"]["MealTimes"];
         };
         /** RegisterRequest */
@@ -309,11 +443,13 @@ export interface components {
             /**
              * Email
              * Format: email
+             * @description Email аккаунта; пробелы по краям и регистр нормализуются
              */
             email: string;
             /**
              * Password
              * Format: password
+             * @description Пароль: от 12 до 128 символов
              */
             password: string;
         };
@@ -322,6 +458,7 @@ export interface components {
             /**
              * Challengeid
              * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
              */
             challengeId: string;
         };
@@ -330,13 +467,18 @@ export interface components {
             /**
              * Challengeid
              * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
              */
             challengeId: string;
-            /** Code */
+            /**
+             * Code
+             * @description Одноразовый шестизначный код из письма
+             */
             code: string;
             /**
              * Newpassword
              * Format: password
+             * @description Пароль: от 12 до 128 символов
              */
             newPassword: string;
         };
@@ -392,6 +534,7 @@ export interface components {
             displayName: string;
             /** Timezone */
             timezone: string;
+            /** @description Время приёмов пищи по умолчанию в местном времени HH:mm */
             mealTimes: components["schemas"]["MealTimes"];
             /** Revision */
             revision: number;
@@ -401,6 +544,7 @@ export interface components {
             /**
              * Challengeid
              * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
              */
             challengeId: string;
             /**
@@ -1275,6 +1419,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                /** @description ETag последнего GET /users/me, например "profile-1" */
                 "if-match"?: string | null;
             };
             path?: never;

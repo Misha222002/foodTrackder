@@ -1,0 +1,63 @@
+import hmac
+from typing import Annotated
+
+from fastapi import Depends, Header, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from food_tracker.core.errors import DomainError
+from food_tracker.core.security import valid_csrf
+from food_tracker.db.session import get_session
+from food_tracker.modules.auth.cookies import COOKIE_CSRF
+from food_tracker.modules.auth.service import AuthService
+from food_tracker.modules.users.models import User
+
+bearer = HTTPBearer(auto_error=False)
+
+
+def get_service(request: Request, session: Annotated[AsyncSession, Depends(get_session)]):
+    """Собрать AuthService из сессии запроса, настроек и часов приложения."""
+    return AuthService(session, request.app.state.settings, request.app.state.clock)
+
+
+Service = Annotated[AuthService, Depends(get_service)]
+
+
+def request_ip(request: Request):
+    """Взять адрес соединения для лимитов; доверенный proxy настраивается отдельно."""
+    # Trust the socket peer only. Forwarded headers must be sanitized by a trusted proxy.
+    return request.client.host if request.client else "unknown"
+
+
+def require_csrf(
+    request: Request,
+    origin: Annotated[str | None, Header()] = None,
+    x_csrf_token: Annotated[str | None, Header()] = None,
+):
+    """Проверить разрешённый Origin и подписанную пару CSRF cookie/header."""
+    settings = request.app.state.settings
+    if origin not in settings.auth_allowed_origins:
+        raise DomainError(403, "ORIGIN_FORBIDDEN", "Источник запроса не разрешён")
+    cookie, header = request.cookies.get(COOKIE_CSRF, ""), (x_csrf_token or "")
+    if (
+        len(cookie) > 512
+        or len(header) > 512
+        or not cookie.isascii()
+        or not header.isascii()
+        or not cookie
+        or not hmac.compare_digest(cookie, header)
+        or not valid_csrf(settings, cookie, request.app.state.clock())
+    ):
+        raise DomainError(403, "CSRF_INVALID", "Обновите страницу и повторите запрос")
+
+
+async def get_current_user(
+    service: Service, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+):
+    """Проверить Bearer access-токен и загрузить актуального пользователя и сеанс."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise DomainError(401, "UNAUTHENTICATED", "Войдите в аккаунт")
+    return await service.current_user(credentials.credentials)
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]

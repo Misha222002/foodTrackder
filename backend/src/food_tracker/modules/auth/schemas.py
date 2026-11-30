@@ -2,32 +2,39 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
-from pydantic.alias_generators import to_camel
+from pydantic import EmailStr, Field, SecretStr
 
-
-class ApiModel(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+from food_tracker.api.schemas import ApiModel
 
 
 class RegisterRequest(ApiModel):
-    email: EmailStr
-    password: Annotated[SecretStr, Field(min_length=12, max_length=128)]
+    email: EmailStr = Field(description="Email аккаунта; пробелы по краям и регистр нормализуются")
+    password: Annotated[
+        SecretStr, Field(min_length=12, max_length=128, description="Пароль: от 12 до 128 символов")
+    ]
 
 
 class ChallengeResponse(ApiModel):
-    challenge_id: UUID
+    challenge_id: UUID = Field(
+        description="ID операции подтверждения или восстановления, выданный API"
+    )
     expires_at: datetime
     resend_available_at: datetime
 
 
 class CodeRequest(ApiModel):
-    challenge_id: UUID
-    code: Annotated[str, Field(pattern=r"^[0-9]{6}$")]
+    challenge_id: UUID = Field(
+        description="ID операции подтверждения или восстановления, выданный API"
+    )
+    code: Annotated[
+        str, Field(pattern=r"^[0-9]{6}$", description="Одноразовый шестизначный код из письма")
+    ]
 
 
 class ResendRequest(ApiModel):
-    challenge_id: UUID
+    challenge_id: UUID = Field(
+        description="ID операции подтверждения или восстановления, выданный API"
+    )
 
 
 class TokenResponse(ApiModel):
@@ -44,8 +51,10 @@ class CsrfResponse(ApiModel):
 
 
 class LoginRequest(ApiModel):
-    email: EmailStr
-    password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+    email: EmailStr = Field(description="Email аккаунта; пробелы по краям и регистр нормализуются")
+    password: Annotated[
+        SecretStr, Field(min_length=1, max_length=128, description="Текущий пароль аккаунта")
+    ]
 
 
 class VerificationRequired(ChallengeResponse):
@@ -53,11 +62,13 @@ class VerificationRequired(ChallengeResponse):
 
 
 class ForgotPasswordRequest(ApiModel):
-    email: EmailStr
+    email: EmailStr = Field(description="Email аккаунта; пробелы по краям и регистр нормализуются")
 
 
 class ResetPasswordRequest(CodeRequest):
-    new_password: Annotated[SecretStr, Field(min_length=12, max_length=128)]
+    new_password: Annotated[
+        SecretStr, Field(min_length=12, max_length=128, description="Пароль: от 12 до 128 символов")
+    ]
 
 
 class PasswordResetResponse(ApiModel):

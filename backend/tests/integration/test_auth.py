@@ -460,6 +460,38 @@ async def test_profile_validation_revision_isolation_and_current_role(auth_env):
 
 
 @pytest.mark.anyio
+async def test_concurrent_profile_updates_preserve_winner_and_etag(auth_env):
+    import asyncio
+
+    _, client, _, _, code = auth_env
+    access = await verified(client, code)
+    headers = {"Authorization": f"Bearer {access}"}
+    first = await client.get("/api/v1/users/me", headers=headers)
+    profile = {
+        "timezone": "Europe/Moscow",
+        "mealTimes": {"breakfast": "08:30", "lunch": "13:00", "dinner": "19:00", "snack": "16:00"},
+    }
+    results = await asyncio.gather(
+        *(
+            client.put(
+                "/api/v1/users/me",
+                headers={**headers, "If-Match": first.headers["etag"]},
+                json={**profile, "displayName": name},
+            )
+            for name in ("Из первого окна", "Из второго окна")
+        )
+    )
+    assert sorted(result.status_code for result in results) == [200, 412]
+    winner = next(result for result in results if result.status_code == 200)
+    conflict = next(result for result in results if result.status_code == 412)
+    assert conflict.json()["code"] == "PROFILE_REVISION_CONFLICT"
+    assert conflict.json()["details"]["currentRevision"] == winner.json()["revision"]
+    current = await client.get("/api/v1/users/me", headers=headers)
+    assert current.json() == winner.json()
+    assert current.headers["etag"] == winner.headers["etag"] == '"profile-2"'
+
+
+@pytest.mark.anyio
 async def test_mail_retry_cleanup_and_refresh_history_retention(auth_env):
     from food_tracker.modules.auth.cleanup import cleanup
     from food_tracker.modules.auth.models import AuthSession, RefreshToken

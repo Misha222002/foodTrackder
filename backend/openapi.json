@@ -11,6 +11,7 @@
           "system"
         ],
         "summary": "Check API and database readiness",
+        "description": "Проверить доступность API и PostgreSQL реальным SELECT 1.\n\nПубличная ручка без тела, заголовков авторизации и пользовательских параметров.\n- request: контекст HTTP-запроса с requestId для ответа об ошибке.\n- session: сессия БД, предоставляемая сервером; наружу параметры подключения не выдаются.",
         "operationId": "get_health",
         "responses": {
           "200": {
@@ -42,6 +43,7 @@
           "auth"
         ],
         "summary": "Csrf",
+        "description": "Выдать CSRF-токен для последующих запросов, изменяющих состояние.\n\nПараметры:\n- request: текущие cookie; действительный CSRF-токен используется повторно.\n- response: HTTP-ответ для защищённой CSRF-cookie; сам токен также возвращается в JSON.\n- service: настройки и часы авторизации, предоставляемые сервером.",
         "operationId": "csrf_api_v1_auth_csrf_get",
         "responses": {
           "200": {
@@ -123,6 +125,7 @@
           "auth"
         ],
         "summary": "Register",
+        "description": "Начать регистрацию или продолжить неподтверждённую с исходным паролем.\n\nПараметры:\n- body: email — адрес для подтверждения; password — пароль от 12 до 128 символов.\n- request: IP соединения для ограничения попыток.\n- service: сервис авторизации, предоставляемый сервером.\n\nВозвращает challengeId и сроки кода; подтверждённый email получает 409.\nТребуются разрешённый Origin и X-CSRF-Token, совпадающий с подписанной cookie.",
         "operationId": "register_api_v1_auth_register_post",
         "parameters": [
           {
@@ -258,6 +261,7 @@
           "auth"
         ],
         "summary": "Verify Email",
+        "description": "Подтвердить почту одноразовым кодом и открыть сеанс.\n\nПараметры:\n- body: challengeId — ID запроса подтверждения; code — шесть цифр из письма.\n- request: IP для лимитов и часы для срока cookie.\n- response: HTTP-ответ для HttpOnly refresh-cookie; access-токен возвращается в JSON.\n- service: сервис авторизации, предоставляемый сервером.\n\nТребуются разрешённый Origin и X-CSRF-Token.",
         "operationId": "verify_email_api_v1_auth_verify_email_post",
         "parameters": [
           {
@@ -383,6 +387,7 @@
           "auth"
         ],
         "summary": "Resend",
+        "description": "Отправить новый код подтверждения и сделать предыдущий недействительным.\n\nПараметры:\n- body: challengeId — ID начатого подтверждения; произвольный email не принимается.\n- request: IP соединения для лимитов отправки.\n- service: сервис авторизации, предоставляемый сервером.\n\nВозвращает новый challengeId и сроки; действуют интервал отправки, Origin и CSRF.",
         "operationId": "resend_api_v1_auth_verification_resend_post",
         "parameters": [
           {
@@ -508,6 +513,7 @@
           "auth"
         ],
         "summary": "Login",
+        "description": "Проверить пароль и открыть сеанс либо запросить подтверждение почты.\n\nПараметры:\n- body: email и password — учётные данные существующего аккаунта.\n- request: IP для лимитов и часы для срока cookie.\n- response: HTTP-ответ для refresh-cookie при успешном входе.\n- service: сервис авторизации, предоставляемый сервером.\n\nНеподтверждённая почта получает challenge без access-токена. Нужны Origin и CSRF.",
         "operationId": "login_api_v1_auth_login_post",
         "parameters": [
           {
@@ -641,6 +647,7 @@
           "auth"
         ],
         "summary": "Refresh",
+        "description": "Обновить access-токен и однократно заменить refresh-токен.\n\nПараметры:\n- request: HttpOnly ft_refresh cookie и IP для лимитов; токен в теле не принимается.\n- response: HTTP-ответ для новой refresh-cookie с прежним предельным сроком сеанса.\n- service: сервис авторизации, предоставляемый сервером.\n\nПовтор использованного refresh отзывает сеанс. Требуются Origin и CSRF.",
         "operationId": "refresh_api_v1_auth_refresh_post",
         "parameters": [
           {
@@ -756,6 +763,7 @@
           "auth"
         ],
         "summary": "Logout",
+        "description": "Закрыть текущий сеанс и удалить refresh-cookie; повторный выход допустим.\n\nПараметры:\n- request: ft_refresh cookie определяет отзываемый сеанс; IP используется для лимитов.\n- response: HTTP-ответ для удаления cookie.\n- service: сервис авторизации, предоставляемый сервером.\n\nУспешный ответ 204 без тела. Требуются Origin и CSRF.",
         "operationId": "logout_api_v1_auth_logout_post",
         "parameters": [
           {
@@ -864,6 +872,7 @@
           "auth"
         ],
         "summary": "Forgot Password",
+        "description": "Начать восстановление пароля подтверждённого аккаунта.\n\nПараметры:\n- body: email — адрес аккаунта, на который отправляется код восстановления.\n- request: IP соединения для лимитов отправки.\n- service: сервис авторизации, предоставляемый сервером.\n\nВозвращает challengeId и сроки; неизвестный email — 404, неподтверждённый — 409.\nТребуются разрешённый Origin и X-CSRF-Token.",
         "operationId": "forgot_password_api_v1_auth_password_forgot_post",
         "parameters": [
           {
@@ -1009,6 +1018,7 @@
           "auth"
         ],
         "summary": "Reset Password",
+        "description": "Сохранить новый пароль по одноразовому коду и отозвать все сеансы аккаунта.\n\nПараметры:\n- body: challengeId — ID восстановления; code — шесть цифр из письма;\n  newPassword — новый пароль от 12 до 128 символов.\n- request: IP соединения для ограничения попыток кода.\n- response: HTTP-ответ для удаления прежней refresh-cookie.\n- service: сервис авторизации, предоставляемый сервером.\n\nПосле сброса нужен обычный вход. Требуются Origin и CSRF.",
         "operationId": "reset_password_api_v1_auth_password_reset_post",
         "parameters": [
           {
@@ -1134,6 +1144,7 @@
           "users"
         ],
         "summary": "Me",
+        "description": "Получить профиль текущего пользователя и его версию в ETag.\n\nПараметры:\n- user: пользователь, проверенный по Bearer access-токену; чужой ID не принимается.\n- response: HTTP-ответ, в который записывается ETag для последующего сохранения.",
         "operationId": "me_api_v1_users_me_get",
         "security": [
           {
@@ -1218,6 +1229,7 @@
           "users"
         ],
         "summary": "Update Me",
+        "description": "Сохранить свои настройки, не затирая изменения из другого окна.\n\nПараметры:\n- body: displayName — имя; timezone — IANA-пояс; mealTimes — время приёмов в HH:mm.\n- response: HTTP-ответ для новой версии ETag после сохранения.\n- user: текущий пользователь, определённый по Bearer access-токену.\n- service: сервис профиля, предоставляемый сервером.\n- if_match: заголовок If-Match с ETag последнего GET /users/me; без него 428,\n  при несовпадении версии 412.",
         "operationId": "update_me_api_v1_users_me_put",
         "security": [
           {
@@ -1238,8 +1250,10 @@
                   "type": "null"
                 }
               ],
+              "description": "ETag последнего GET /users/me, например \"profile-1\"",
               "title": "If-Match"
-            }
+            },
+            "description": "ETag последнего GET /users/me, например \"profile-1\""
           }
         ],
         "requestBody": {
@@ -1363,7 +1377,8 @@
           "challengeId": {
             "type": "string",
             "format": "uuid",
-            "title": "Challengeid"
+            "title": "Challengeid",
+            "description": "ID операции подтверждения или восстановления, выданный API"
           },
           "expiresAt": {
             "type": "string",
@@ -1390,12 +1405,14 @@
           "challengeId": {
             "type": "string",
             "format": "uuid",
-            "title": "Challengeid"
+            "title": "Challengeid",
+            "description": "ID операции подтверждения или восстановления, выданный API"
           },
           "code": {
             "type": "string",
             "pattern": "^[0-9]{6}$",
-            "title": "Code"
+            "title": "Code",
+            "description": "Одноразовый шестизначный код из письма"
           }
         },
         "additionalProperties": false,
@@ -1425,7 +1442,8 @@
           "email": {
             "type": "string",
             "format": "email",
-            "title": "Email"
+            "title": "Email",
+            "description": "Email аккаунта; пробелы по краям и регистр нормализуются"
           }
         },
         "additionalProperties": false,
@@ -1460,7 +1478,8 @@
           "email": {
             "type": "string",
             "format": "email",
-            "title": "Email"
+            "title": "Email",
+            "description": "Email аккаунта; пробелы по краям и регистр нормализуются"
           },
           "password": {
             "type": "string",
@@ -1468,6 +1487,7 @@
             "minLength": 1,
             "format": "password",
             "title": "Password",
+            "description": "Текущий пароль аккаунта",
             "writeOnly": true
           }
         },
@@ -1530,15 +1550,18 @@
           "displayName": {
             "type": "string",
             "maxLength": 100,
-            "title": "Displayname"
+            "title": "Displayname",
+            "description": "Отображаемое имя; пробелы по краям удаляются"
           },
           "timezone": {
             "type": "string",
             "maxLength": 100,
-            "title": "Timezone"
+            "title": "Timezone",
+            "description": "Часовой пояс IANA, например Europe/Moscow"
           },
           "mealTimes": {
-            "$ref": "#/components/schemas/MealTimes"
+            "$ref": "#/components/schemas/MealTimes",
+            "description": "Время приёмов пищи по умолчанию в местном времени HH:mm"
           }
         },
         "additionalProperties": false,
@@ -1555,7 +1578,8 @@
           "email": {
             "type": "string",
             "format": "email",
-            "title": "Email"
+            "title": "Email",
+            "description": "Email аккаунта; пробелы по краям и регистр нормализуются"
           },
           "password": {
             "type": "string",
@@ -1563,6 +1587,7 @@
             "minLength": 12,
             "format": "password",
             "title": "Password",
+            "description": "Пароль: от 12 до 128 символов",
             "writeOnly": true
           }
         },
@@ -1579,7 +1604,8 @@
           "challengeId": {
             "type": "string",
             "format": "uuid",
-            "title": "Challengeid"
+            "title": "Challengeid",
+            "description": "ID операции подтверждения или восстановления, выданный API"
           }
         },
         "additionalProperties": false,
@@ -1594,12 +1620,14 @@
           "challengeId": {
             "type": "string",
             "format": "uuid",
-            "title": "Challengeid"
+            "title": "Challengeid",
+            "description": "ID операции подтверждения или восстановления, выданный API"
           },
           "code": {
             "type": "string",
             "pattern": "^[0-9]{6}$",
-            "title": "Code"
+            "title": "Code",
+            "description": "Одноразовый шестизначный код из письма"
           },
           "newPassword": {
             "type": "string",
@@ -1607,6 +1635,7 @@
             "minLength": 12,
             "format": "password",
             "title": "Newpassword",
+            "description": "Пароль: от 12 до 128 символов",
             "writeOnly": true
           }
         },
@@ -1695,7 +1724,8 @@
             "title": "Timezone"
           },
           "mealTimes": {
-            "$ref": "#/components/schemas/MealTimes"
+            "$ref": "#/components/schemas/MealTimes",
+            "description": "Время приёмов пищи по умолчанию в местном времени HH:mm"
           },
           "revision": {
             "type": "integer",
@@ -1721,7 +1751,8 @@
           "challengeId": {
             "type": "string",
             "format": "uuid",
-            "title": "Challengeid"
+            "title": "Challengeid",
+            "description": "ID операции подтверждения или восстановления, выданный API"
           },
           "expiresAt": {
             "type": "string",

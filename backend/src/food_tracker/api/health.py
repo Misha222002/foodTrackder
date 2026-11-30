@@ -28,6 +28,12 @@ class HealthResponse(BaseModel):
 async def get_health(
     request: Request, session: Annotated[AsyncSession, Depends(get_session)]
 ) -> HealthResponse | JSONResponse:
+    """Проверить доступность API и PostgreSQL реальным SELECT 1.
+
+    Публичная ручка без тела, заголовков авторизации и пользовательских параметров.
+    - request: контекст HTTP-запроса с requestId для ответа об ошибке.
+    - session: сессия БД, предоставляемая сервером; наружу параметры подключения не выдаются.
+    """
     try:
         await session.execute(text("SELECT 1"))
     except (SQLAlchemyError, OSError):
