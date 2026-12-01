@@ -1,3 +1,9 @@
+"""Подключение к PostgreSQL и выдача отдельной AsyncSession на HTTP-запрос.
+
+lifespan создаёт engine и фабрику сессий; Depends(get_session) использует фабрику из app.state.
+Границами бизнес-транзакций управляют сервисы, а не этот модуль.
+"""
+
 from collections.abc import AsyncIterator
 
 from fastapi import Request

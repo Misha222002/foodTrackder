@@ -1,3 +1,9 @@
+"""HTTP-контроллеры /api/v1/auth: регистрация, коды, вход, refresh, выход и сброс.
+
+main.create_app подключает router. Функции принимают DTO и HTTP-контекст, вызывают
+AuthService и оформляют cookie/ответ; сами бизнес-транзакции находятся в service.py.
+"""
+
 from fastapi import APIRouter, Depends, Request, Response
 
 from food_tracker.core.errors import ApiError

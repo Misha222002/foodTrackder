@@ -1,3 +1,9 @@
+"""Контракт профиля: публичный ответ и разрешённые поля изменения настроек.
+
+Используется users/router.py и UserService. Проверяет HH:mm и IANA-пояс; изменение роли,
+email или чужого пользователя через ProfileRequest не предусмотрено.
+"""
+
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID

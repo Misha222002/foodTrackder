@@ -1,3 +1,9 @@
+"""Общая база SQLAlchemy-моделей, metadata и соглашение об именах ограничений.
+
+Модели auth/users наследуют Base; Alembic использует эту metadata для сравнения схемы.
+Определение модели само по себе не создаёт таблицу: нужны явные миграции.
+"""
+
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
 

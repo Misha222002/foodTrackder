@@ -1,4 +1,9 @@
-"""Durable encrypted outbox. SMTP runs after the leasing transaction has committed."""
+"""Сохранённая очередь писем и заменяемые адаптеры SMTP/MemoryMailer.
+
+AuthService ставит задание через enqueue; lifespan запускает mail_worker. Worker берёт
+задание из БД, завершает транзакцию и отправляет письмо, повторяя временные отказы.
+SmtpMailer использует настройки сервера, тесты подставляют MemoryMailer.
+"""
 
 import asyncio
 import json

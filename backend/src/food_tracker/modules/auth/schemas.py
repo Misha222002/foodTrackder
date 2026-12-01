@@ -1,3 +1,9 @@
+"""Входные/выходные DTO регистрации, кодов, входа и восстановления пароля.
+
+FastAPI использует их в auth/router.py для проверки формы запросов и документации OpenAPI.
+Проверка формата email/кода не заменяет проверки аккаунта и срока кода в AuthService.
+"""
+
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID

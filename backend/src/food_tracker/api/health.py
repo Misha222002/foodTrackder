@@ -1,3 +1,10 @@
+"""Системный HTTP endpoint GET /api/v1/health: доступность API и PostgreSQL.
+
+Подключается в main.create_app как health_router. Авторизация и профиль находятся в
+modules/auth/router.py и modules/users/router.py и подключаются там же отдельно.
+Это публичная проверка SELECT 1, не полная проверка всех сценариев приложения.
+"""
+
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request

@@ -1,3 +1,9 @@
+"""Жизненный цикл ресурсов API: что открыть при старте и закрыть при остановке.
+
+main.create_app передаёт lifespan в FastAPI. FastAPI выполняет часть до yield при запуске,
+а часть после yield при остановке. Пул БД и worker создаются здесь, не при импорте пакета.
+"""
+
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -11,7 +17,13 @@ from food_tracker.modules.auth.mail import mail_worker
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Открыть пул БД и запустить почтовый worker; освободить их при остановке."""
+    """Открыть ресурсы перед обслуживанием запросов и закрыть при остановке.
+
+    Используется: FastAPI(lifespan=lifespan) в main.create_app; тесты входят в этот же контекст.
+    Параметр app — экземпляр FastAPI с settings/mailer/clock в app.state.
+    До yield создаёт пул БД/фабрику сессий и при настройке worker запускает фоновую задачу.
+    После yield отменяет worker и освобождает engine. HTTP-body функция не получает.
+    """
     config = app.state.settings
     engine = create_engine(config)
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)

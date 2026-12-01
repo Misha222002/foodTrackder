@@ -1,3 +1,9 @@
+"""Сохранение настроек текущего пользователя с защитой от потери изменений.
+
+users/router.py передаёт ID проверенного пользователя, ProfileRequest и ожидаемый ETag.
+Сервис блокирует строку и проверяет версию перед записью; при конфликте возвращается 412.
+"""
+
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -1,3 +1,9 @@
+"""HTTP-контроллер текущего профиля GET/PUT /api/v1/users/me.
+
+main.create_app подключает router; CurrentUser проверяет вход до выполнения ручки.
+Контроллер оформляет ETag/If-Match, сохранение и транзакция находятся в UserService.
+"""
+
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Response

@@ -1,3 +1,9 @@
+"""Общий формат DTO для HTTP API разных предметных модулей.
+
+ApiModel используется схемами auth/users: Python-поля snake_case превращаются в camelCase
+JSON, неизвестные поля запрещены. Таблицы БД и правила авторизации здесь не описываются.
+"""
+
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 

@@ -1,3 +1,10 @@
+"""Запустить Alembic с настройками БД и metadata моделей auth/users.
+
+Используется командами alembic upgrade/check/revision, а не HTTP-ручками.
+Нужен при установке/изменении схемы БД; код версионируется и не является файлом .env.
+Сами шаги изменения таблиц находятся в versions/. Настройки подключения читает Settings.
+"""
+
 import asyncio
 
 from alembic import context

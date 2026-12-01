@@ -1,3 +1,10 @@
+"""Точка сборки FastAPI: соединить настройки, инфраструктуру и все группы ручек.
+
+create_app вызывает регистрацию middleware/ошибок, передаёт lifespan в FastAPI и подключает
+api.health, modules.auth.router и modules.users.router через include_router.
+Uvicorn использует объект app; тесты и экспорт OpenAPI могут создать отдельное приложение.
+"""
+
 from fastapi import FastAPI
 
 from food_tracker.api.health import router as health_router

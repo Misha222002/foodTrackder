@@ -1,3 +1,9 @@
+"""Создание UserService с сессией текущего HTTP-запроса и часами приложения.
+
+FastAPI вызывает get_user_service через Depends в users/router.py. Проверку личности
+выполняет отдельная auth-зависимость CurrentUser.
+"""
+
 from typing import Annotated
 
 from fastapi import Depends, Request

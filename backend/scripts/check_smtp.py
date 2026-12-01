@@ -1,4 +1,11 @@
-"""Check the configured SMTP connection; send a test only with an explicit recipient."""
+"""Проверить, может ли backend подключиться к настроенному почтовому серверу.
+
+Когда нужен: после настройки SMTP или если коды не приходят; отделяет ошибку соединения/
+авторизации от проблем доставки в ящик. SMTP означает протокол отправки электронной почты.
+Запуск из backend/: uv run python scripts/check_smtp.py.
+Обычно только проверяет TLS/вход. --send-test-to address@example.org дополнительно отправляет
+одно письмо: принятие сервером ещё не подтверждает попадание во входящие. .env не изменяет.
+"""
 
 import argparse
 import asyncio
@@ -12,6 +19,12 @@ from food_tracker.modules.auth.mail import SmtpMailer
 
 
 async def main():
+    """Проверить SMTP и при явном выборе отправить пробное письмо.
+
+    Используется: блоком __main__ при запуске команды из терминала.
+    Параметров Python нет; --send-test-to из командной строки задаёт адрес пробного письма.
+    Читает Settings; .env не меняет. Ошибки подключения завершают команду через SystemExit.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--send-test-to", type=lambda value: str(TypeAdapter(EmailStr).validate_python(value))

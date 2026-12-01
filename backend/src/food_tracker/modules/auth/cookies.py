@@ -1,3 +1,9 @@
+"""Единые имена, область пути и защитные флаги cookie авторизации.
+
+Используется auth/router.py при входе/обновлении/выходе и обработчиком ошибки refresh.
+Access выдаётся в JSON; refresh передаётся только в Secure/HttpOnly cookie.
+"""
+
 from fastapi import Request, Response
 
 COOKIE_PATH = "/api/v1/auth"

@@ -1,3 +1,9 @@
+"""ORM-таблицы подтверждения почты, сеансов, refresh-истории, лимитов и outbox.
+
+AuthService и почтовый worker читают/изменяют их в PostgreSQL. Публичный JSON API описан
+отдельно в schemas.py; пароль и refresh в открытом виде эти таблицы не хранят.
+"""
+
 from datetime import datetime
 from uuid import UUID, uuid4
 

@@ -177,6 +177,30 @@ backend/
 
 Это целевая структура: пустые файлы и будущие модули заранее не создаём.
 
+### Как читать код и документацию папок
+
+В каждой исходной/служебной папке backend есть `README.md`: её роль, файлы и ссылки
+на соседние уровни. Начало чтения — [src](src/README.md) и
+[карта пакета food_tracker](src/food_tracker/README.md). Локальные команды описаны в
+[scripts](scripts/README.md), миграции — в [migrations](migrations/README.md),
+проверки — в [tests](tests/README.md). Файлы `.env`, окружения, кеши и generated-артефакты
+не используются как место для документации папок.
+
+В начале Python-модулей/команд есть описание роли и ситуации применения.
+В `core/security.py`, настройках, локальной setup-утилите и application-функциях
+docstring указывает потребителя, параметры и результат. Python docstring расположен
+первой строкой тела функции; IDE показывает его при наведении. Такое оформление
+соответствует [PEP 257](https://peps.python.org/pep-0257/).
+
+`api` содержит health и общую DTO; остальные HTTP-ручки находятся в auth/users рядом
+с их сервисами и подключаются вместе в main.create_app. Разделение роутеров и
+`include_router` показаны в [официальном примере FastAPI](https://fastapi.tiangolo.com/tutorial/bigger-applications/);
+конкретная группировка по предметным модулям — наше соглашение.
+`application/__init__.py` описывает пакет, не открывая ресурсы: это допустимо для
+[обычного Python-пакета](https://docs.python.org/3.12/tutorial/modules.html#packages).
+В [application/README.md](src/food_tracker/application/README.md) указано, кто и когда
+вызывает lifespan, middleware и обработчики ошибок.
+
 ### Фактическая структура после блока авторизации
 
 На 30.11.2026 реализованы `auth`, `users` и системная проверка `health`. Остальные предметные модули из схемы выше — план развития.

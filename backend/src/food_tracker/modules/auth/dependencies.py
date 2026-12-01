@@ -1,3 +1,10 @@
+"""Зависимости auth-ручек и явная проверка текущего пользователя для других модулей.
+
+CurrentUser подключается через Depends и вызывает AuthService.current_user по Bearer.
+require_csrf проверяет Origin и пару cookie/header на auth POST. Эти зависимости действуют
+там, где явно подключены; автоматически все endpoints они не закрывают.
+"""
+
 import hmac
 from typing import Annotated
 

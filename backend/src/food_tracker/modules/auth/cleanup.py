@@ -1,4 +1,8 @@
-"""Expired refresh history is retained until the absolute session expiry."""
+"""Очистка истёкших данных авторизации по заданным срокам хранения.
+
+Почтовый worker вызывает cleanup периодически. История refresh сохраняется до абсолютного
+истечения сеанса, чтобы повторное использование использованного токена обнаруживалось.
+"""
 
 from datetime import timedelta
 
