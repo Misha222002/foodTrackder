@@ -315,7 +315,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** ApiError */
+        /**
+         * ApiError
+         * @description Согласовать формат ошибки сервера для клиента и OpenAPI.
+         *
+         *     Используется: контроллеры/обработчики ошибок и схемы responses.
+         *     Параметры: code — машинный код; message — текст; details — безопасные детали; requestId — ID
+         *     запроса.
+         *     Pydantic-модель сериализуется в JSON; не содержит исходные секретные значения.
+         */
         ApiError: {
             /** Code */
             code: string;
@@ -328,7 +336,15 @@ export interface components {
             /** Requestid */
             requestId: string;
         };
-        /** ChallengeResponse */
+        /**
+         * ChallengeResponse
+         * @description Сообщить клиенту ID операции и время действия без выдачи кода.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: challenge_id — UUID; expires_at — срок; resend_available_at — время повторной
+         *     отправки.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         ChallengeResponse: {
             /**
              * Challengeid
@@ -347,7 +363,14 @@ export interface components {
              */
             resendAvailableAt: string;
         };
-        /** CodeRequest */
+        /**
+         * CodeRequest
+         * @description Проверить форму подтверждения email или кода восстановления.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: challenge_id — UUID операции; code — строка из шести цифр.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         CodeRequest: {
             /**
              * Challengeid
@@ -361,12 +384,26 @@ export interface components {
              */
             code: string;
         };
-        /** CsrfResponse */
+        /**
+         * CsrfResponse
+         * @description Выдать CSRF-токен для заголовка последующих auth POST.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: csrf_token — подписанная строка, соответствующая cookie.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         CsrfResponse: {
             /** Csrftoken */
             csrfToken: string;
         };
-        /** ForgotPasswordRequest */
+        /**
+         * ForgotPasswordRequest
+         * @description Проверить адрес для запроса восстановления пароля.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: email — адрес аккаунта, существование проверит сервис.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         ForgotPasswordRequest: {
             /**
              * Email
@@ -375,7 +412,14 @@ export interface components {
              */
             email: string;
         };
-        /** HealthResponse */
+        /**
+         * HealthResponse
+         * @description Зафиксировать успешный ответ проверки готовности API/БД.
+         *
+         *     Используется: GET /api/v1/health и OpenAPI.
+         *     Параметры: status и database — строки ok.
+         *     Модель ответа выдаётся только после успешного SELECT 1.
+         */
         HealthResponse: {
             /**
              * Status
@@ -388,7 +432,14 @@ export interface components {
              */
             database: "ok";
         };
-        /** LoginRequest */
+        /**
+         * LoginRequest
+         * @description Проверить форму обычного входа.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: email — адрес; password — текущий SecretStr длиной 1–128.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         LoginRequest: {
             /**
              * Email
@@ -403,7 +454,14 @@ export interface components {
              */
             password: string;
         };
-        /** MealTimes */
+        /**
+         * MealTimes
+         * @description Проверить местное время приёмов пищи в едином формате HH:mm.
+         *
+         *     Используется: ProfileRequest и UserResponse.
+         *     Параметры: breakfast/lunch/dinner/snack — строки времени 00:00–23:59.
+         *     Описывает настройки по умолчанию, не календарные даты будущих записей.
+         */
         MealTimes: {
             /** Breakfast */
             breakfast: string;
@@ -414,7 +472,14 @@ export interface components {
             /** Snack */
             snack: string;
         };
-        /** PasswordResetResponse */
+        /**
+         * PasswordResetResponse
+         * @description Сообщить о смене пароля без автоматического открытия сеанса.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: status — password_reset.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         PasswordResetResponse: {
             /**
              * Status
@@ -423,7 +488,14 @@ export interface components {
              */
             status: "password_reset";
         };
-        /** ProfileRequest */
+        /**
+         * ProfileRequest
+         * @description Ограничить обновление профиля только настройками пользователя.
+         *
+         *     Используется: PUT /users/me перед UserService.
+         *     Параметры: display_name — имя до 100 символов; timezone — IANA-пояс; meal_times — MealTimes.
+         *     Дополнительные поля запрещены; роль, email и владелец через эту форму не меняются.
+         */
         ProfileRequest: {
             /**
              * Displayname
@@ -438,7 +510,14 @@ export interface components {
             /** @description Время приёмов пищи по умолчанию в местном времени HH:mm */
             mealTimes: components["schemas"]["MealTimes"];
         };
-        /** RegisterRequest */
+        /**
+         * RegisterRequest
+         * @description Проверить форму регистрации до обращения к аккаунту в БД.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: email — адрес; password — SecretStr длиной 12–128.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         RegisterRequest: {
             /**
              * Email
@@ -453,7 +532,14 @@ export interface components {
              */
             password: string;
         };
-        /** ResendRequest */
+        /**
+         * ResendRequest
+         * @description Привязать повторную отправку к уже начатой операции.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: challenge_id — UUID подтверждения, произвольный email не принимается.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         ResendRequest: {
             /**
              * Challengeid
@@ -462,7 +548,14 @@ export interface components {
              */
             challengeId: string;
         };
-        /** ResetPasswordRequest */
+        /**
+         * ResetPasswordRequest
+         * @description Проверить форму смены пароля по коду восстановления.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: challenge_id/code — операция и код; new_password — SecretStr длиной 12–128.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         ResetPasswordRequest: {
             /**
              * Challengeid
@@ -482,7 +575,15 @@ export interface components {
              */
             newPassword: string;
         };
-        /** TokenResponse */
+        /**
+         * TokenResponse
+         * @description Описать успешную авторизацию и access без раскрытия refresh в JSON.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: status/token_type — метки; access_token — JWT; expires_in/expires_at — срок;
+         *     user_id — UUID.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         TokenResponse: {
             /**
              * Status
@@ -511,7 +612,15 @@ export interface components {
              */
             userId: string;
         };
-        /** UserResponse */
+        /**
+         * UserResponse
+         * @description Выдать публичный профиль без пароля и внутренних сеансов.
+         *
+         *     Используется: GET/PUT /users/me.
+         *     Параметры: id/email/email_verified_at/role — аккаунт; display_name/timezone/meal_times —
+         *     настройки; revision — версия.
+         *     Pydantic сериализует разрешённые поля, в том числе из ORM User.
+         */
         UserResponse: {
             /**
              * Id
@@ -539,7 +648,14 @@ export interface components {
             /** Revision */
             revision: number;
         };
-        /** VerificationRequired */
+        /**
+         * VerificationRequired
+         * @description Направить владельца неподтверждённого аккаунта к проверке email без access.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: поля ChallengeResponse и status=email_verification_required.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
         VerificationRequired: {
             /**
              * Challengeid

@@ -21,6 +21,13 @@ router = APIRouter(prefix="/api/v1", tags=["system"])
 
 
 class HealthResponse(BaseModel):
+    """Зафиксировать успешный ответ проверки готовности API/БД.
+
+    Используется: GET /api/v1/health и OpenAPI.
+    Параметры: status и database — строки ok.
+    Модель ответа выдаётся только после успешного SELECT 1.
+    """
+
     status: Literal["ok"]
     database: Literal["ok"]
 

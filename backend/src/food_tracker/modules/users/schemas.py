@@ -15,6 +15,13 @@ from food_tracker.api.schemas import ApiModel
 
 
 class MealTimes(ApiModel):
+    """Проверить местное время приёмов пищи в едином формате HH:mm.
+
+    Используется: ProfileRequest и UserResponse.
+    Параметры: breakfast/lunch/dinner/snack — строки времени 00:00–23:59.
+    Описывает настройки по умолчанию, не календарные даты будущих записей.
+    """
+
     breakfast: Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
     lunch: Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
     dinner: Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
@@ -22,6 +29,14 @@ class MealTimes(ApiModel):
 
 
 class UserResponse(ApiModel):
+    """Выдать публичный профиль без пароля и внутренних сеансов.
+
+    Используется: GET/PUT /users/me.
+    Параметры: id/email/email_verified_at/role — аккаунт; display_name/timezone/meal_times —
+    настройки; revision — версия.
+    Pydantic сериализует разрешённые поля, в том числе из ORM User.
+    """
+
     id: UUID
     email: str
     email_verified_at: datetime
@@ -35,6 +50,13 @@ class UserResponse(ApiModel):
 
 
 class ProfileRequest(ApiModel):
+    """Ограничить обновление профиля только настройками пользователя.
+
+    Используется: PUT /users/me перед UserService.
+    Параметры: display_name — имя до 100 символов; timezone — IANA-пояс; meal_times — MealTimes.
+    Дополнительные поля запрещены; роль, email и владелец через эту форму не меняются.
+    """
+
     display_name: Annotated[
         str, Field(max_length=100, description="Отображаемое имя; пробелы по краям удаляются")
     ]
@@ -48,6 +70,12 @@ class ProfileRequest(ApiModel):
     @field_validator("timezone")
     @classmethod
     def valid_timezone(cls, value):
+        """Отклонить неизвестный часовой пояс до сохранения профиля.
+
+        Используется: Pydantic по @field_validator при создании ProfileRequest.
+        Параметры: cls — класс DTO; value — строка IANA-пояса, например Europe/Moscow.
+        Возвращает исходный пояс либо ValueError; правило преобразуется в ошибку поля 422.
+        """
         try:
             ZoneInfo(value)
         except (ZoneInfoNotFoundError, ValueError) as error:

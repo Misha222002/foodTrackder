@@ -10,6 +10,12 @@ from food_tracker.core.security import create_csrf, decode_token, encode_token, 
 
 
 def settings():
+    """Подготовить независимые тестовые ключи для криптографических unit-тестов.
+
+    Используется: test_security.py.
+    Параметры: нет внешних аргументов.
+    Возвращает Settings без чтения .env; ключи фиксированы только для теста.
+    """
     return Settings(
         _env_file=None,
         access_jwt_secret="a" * 32,
@@ -32,6 +38,12 @@ def settings():
     ],
 )
 def test_jwt_checks_claims_purpose_and_identifiers(change):
+    """Проверить отказ подписанного JWT с недопустимыми claims, сроком или назначением.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: change — подмена одного или нескольких JWT claims.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     now = datetime(2026, 11, 27, tzinfo=UTC)
     config = settings()
     token, _ = encode_token(
@@ -45,6 +57,12 @@ def test_jwt_checks_claims_purpose_and_identifiers(change):
 
 
 def test_refresh_is_not_access_and_csrf_expires():
+    """Проверить разделение назначения refresh/access и истечение/подпись CSRF.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: нет внешних аргументов.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     now = datetime(2026, 11, 27, tzinfo=UTC)
     config = settings()
     token, _ = encode_token(config, "refresh", uuid4(), uuid4(), now, now + timedelta(days=30))

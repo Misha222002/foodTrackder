@@ -13,6 +13,12 @@ from food_tracker.core.config import Settings
 
 
 def create_engine(settings: Settings):
+    """Создать async engine PostgreSQL с проверкой соединений и таймаутами.
+
+    Используется: application.lifespan.
+    Параметры: settings — Settings с URL postgresql+psycopg.
+    Возвращает AsyncEngine; dispose выполняется при остановке приложения.
+    """
     return create_async_engine(
         str(settings.database_url),
         pool_pre_ping=True,
@@ -21,6 +27,13 @@ def create_engine(settings: Settings):
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """Выдать одну AsyncSession на запрос и освободить её после обработки.
+
+    Используется: Depends в auth/users/health.
+    Параметры: request — HTTP-контекст с app.state.session_factory.
+    Async generator выдаёт session; FastAPI кеширует зависимость в рамках запроса, транзакцией
+    управляет сервис.
+    """
     factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
     async with factory() as session:
         yield session

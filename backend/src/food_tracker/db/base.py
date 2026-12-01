@@ -9,6 +9,13 @@ from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
+    """Объединить SQLAlchemy-модели одной metadata со стабильными именами ограничений.
+
+    Используется: ORM-модели auth/users и Alembic.
+    Параметры: собственных параметров нет; подклассы принимают именованные значения mapped-столбцов.
+    Наследование регистрирует таблицу в metadata, но не создаёт её в БД.
+    """
+
     metadata = MetaData(
         naming_convention={
             "ix": "ix_%(table_name)s_%(column_0_name)s",

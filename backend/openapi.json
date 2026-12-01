@@ -1370,7 +1370,8 @@
           "details",
           "requestId"
         ],
-        "title": "ApiError"
+        "title": "ApiError",
+        "description": "Согласовать формат ошибки сервера для клиента и OpenAPI.\n\nИспользуется: контроллеры/обработчики ошибок и схемы responses.\nПараметры: code — машинный код; message — текст; details — безопасные детали; requestId — ID\nзапроса.\nPydantic-модель сериализуется в JSON; не содержит исходные секретные значения."
       },
       "ChallengeResponse": {
         "properties": {
@@ -1398,7 +1399,8 @@
           "expiresAt",
           "resendAvailableAt"
         ],
-        "title": "ChallengeResponse"
+        "title": "ChallengeResponse",
+        "description": "Сообщить клиенту ID операции и время действия без выдачи кода.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: challenge_id — UUID; expires_at — срок; resend_available_at — время повторной\nотправки.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "CodeRequest": {
         "properties": {
@@ -1421,7 +1423,8 @@
           "challengeId",
           "code"
         ],
-        "title": "CodeRequest"
+        "title": "CodeRequest",
+        "description": "Проверить форму подтверждения email или кода восстановления.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: challenge_id — UUID операции; code — строка из шести цифр.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "CsrfResponse": {
         "properties": {
@@ -1435,7 +1438,8 @@
         "required": [
           "csrfToken"
         ],
-        "title": "CsrfResponse"
+        "title": "CsrfResponse",
+        "description": "Выдать CSRF-токен для заголовка последующих auth POST.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: csrf_token — подписанная строка, соответствующая cookie.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "ForgotPasswordRequest": {
         "properties": {
@@ -1451,7 +1455,8 @@
         "required": [
           "email"
         ],
-        "title": "ForgotPasswordRequest"
+        "title": "ForgotPasswordRequest",
+        "description": "Проверить адрес для запроса восстановления пароля.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: email — адрес аккаунта, существование проверит сервис.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "HealthResponse": {
         "properties": {
@@ -1471,7 +1476,8 @@
           "status",
           "database"
         ],
-        "title": "HealthResponse"
+        "title": "HealthResponse",
+        "description": "Зафиксировать успешный ответ проверки готовности API/БД.\n\nИспользуется: GET /api/v1/health и OpenAPI.\nПараметры: status и database — строки ok.\nМодель ответа выдаётся только после успешного SELECT 1."
       },
       "LoginRequest": {
         "properties": {
@@ -1497,7 +1503,8 @@
           "email",
           "password"
         ],
-        "title": "LoginRequest"
+        "title": "LoginRequest",
+        "description": "Проверить форму обычного входа.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: email — адрес; password — текущий SecretStr длиной 1–128.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "MealTimes": {
         "properties": {
@@ -1530,7 +1537,8 @@
           "dinner",
           "snack"
         ],
-        "title": "MealTimes"
+        "title": "MealTimes",
+        "description": "Проверить местное время приёмов пищи в едином формате HH:mm.\n\nИспользуется: ProfileRequest и UserResponse.\nПараметры: breakfast/lunch/dinner/snack — строки времени 00:00–23:59.\nОписывает настройки по умолчанию, не календарные даты будущих записей."
       },
       "PasswordResetResponse": {
         "properties": {
@@ -1543,7 +1551,8 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "PasswordResetResponse"
+        "title": "PasswordResetResponse",
+        "description": "Сообщить о смене пароля без автоматического открытия сеанса.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: status — password_reset.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "ProfileRequest": {
         "properties": {
@@ -1571,7 +1580,8 @@
           "timezone",
           "mealTimes"
         ],
-        "title": "ProfileRequest"
+        "title": "ProfileRequest",
+        "description": "Ограничить обновление профиля только настройками пользователя.\n\nИспользуется: PUT /users/me перед UserService.\nПараметры: display_name — имя до 100 символов; timezone — IANA-пояс; meal_times — MealTimes.\nДополнительные поля запрещены; роль, email и владелец через эту форму не меняются."
       },
       "RegisterRequest": {
         "properties": {
@@ -1597,7 +1607,8 @@
           "email",
           "password"
         ],
-        "title": "RegisterRequest"
+        "title": "RegisterRequest",
+        "description": "Проверить форму регистрации до обращения к аккаунту в БД.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: email — адрес; password — SecretStr длиной 12–128.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "ResendRequest": {
         "properties": {
@@ -1613,7 +1624,8 @@
         "required": [
           "challengeId"
         ],
-        "title": "ResendRequest"
+        "title": "ResendRequest",
+        "description": "Привязать повторную отправку к уже начатой операции.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: challenge_id — UUID подтверждения, произвольный email не принимается.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "ResetPasswordRequest": {
         "properties": {
@@ -1646,7 +1658,8 @@
           "code",
           "newPassword"
         ],
-        "title": "ResetPasswordRequest"
+        "title": "ResetPasswordRequest",
+        "description": "Проверить форму смены пароля по коду восстановления.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: challenge_id/code — операция и код; new_password — SecretStr длиной 12–128.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "TokenResponse": {
         "properties": {
@@ -1689,7 +1702,8 @@
           "expiresAt",
           "userId"
         ],
-        "title": "TokenResponse"
+        "title": "TokenResponse",
+        "description": "Описать успешную авторизацию и access без раскрытия refresh в JSON.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: status/token_type — метки; access_token — JWT; expires_in/expires_at — срок;\nuser_id — UUID.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       },
       "UserResponse": {
         "properties": {
@@ -1744,7 +1758,8 @@
           "mealTimes",
           "revision"
         ],
-        "title": "UserResponse"
+        "title": "UserResponse",
+        "description": "Выдать публичный профиль без пароля и внутренних сеансов.\n\nИспользуется: GET/PUT /users/me.\nПараметры: id/email/email_verified_at/role — аккаунт; display_name/timezone/meal_times —\nнастройки; revision — версия.\nPydantic сериализует разрешённые поля, в том числе из ORM User."
       },
       "VerificationRequired": {
         "properties": {
@@ -1778,7 +1793,8 @@
           "expiresAt",
           "resendAvailableAt"
         ],
-        "title": "VerificationRequired"
+        "title": "VerificationRequired",
+        "description": "Направить владельца неподтверждённого аккаунта к проверке email без access.\n\nИспользуется: auth.router и OpenAPI.\nПараметры: поля ChallengeResponse и status=email_verification_required.\nОписывает форму данных; состояние аккаунта и сеанса проверяет AuthService."
       }
     },
     "securitySchemes": {

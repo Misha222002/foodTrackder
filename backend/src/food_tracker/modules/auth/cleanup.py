@@ -13,6 +13,13 @@ from food_tracker.modules.users.models import User
 
 
 async def cleanup(factory, now):
+    """Удалить истёкшие auth-записи, сохраняя нужную историю refresh.
+
+    Используется: mail_worker и интеграционные тесты.
+    Параметры: factory — фабрика AsyncSession; now — текущее серверное время.
+    Возвращает None; удаляет сеансы по абсолютному сроку, старые challenges/outbox/лимиты и
+    неподтверждённых User без активного кода.
+    """
     async with factory() as db, db.begin():
         await db.execute(delete(AuthSession).where(AuthSession.expires_at <= now))
         await db.execute(delete(EmailOutbox).where(EmailOutbox.expires_at <= now))

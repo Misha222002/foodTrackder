@@ -19,7 +19,14 @@ from food_tracker.modules.users.router import router as users_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    """Собрать API; settings позволяет передать отдельную конфигурацию в тестах."""
+    """Собрать экземпляр API с настройками, адаптерами, инфраструктурой и роутерами.
+
+    Используется: объект main.app, тесты и scripts/export_openapi.py.
+    Параметры: settings — готовый Settings для теста/переопределения либо None для чтения
+    окружения/.env.
+    Возвращает FastAPI. Settings() автоматически запускает валидаторы Pydantic; ресурсы
+    открываются позже в lifespan.
+    """
     config = settings or Settings()
     app = FastAPI(title="Ем по плану API", version="0.1.0", lifespan=lifespan)
     app.state.settings = config

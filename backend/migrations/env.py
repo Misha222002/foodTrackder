@@ -20,6 +20,12 @@ from food_tracker.modules.users import models as user_models  # noqa: F401
 
 
 def configure(connection=None):
+    """Настроить Alembic для сравнения metadata и выполнения шагов миграции.
+
+    Используется: migrate через run_sync или offline-ветка Alembic.
+    Параметры: connection — синхронное соединение адаптера либо None в offline-режиме.
+    Читает Settings().database_url, выполняет context.run_migrations внутри транзакции.
+    """
     context.configure(
         connection=connection,
         url=str(Settings().database_url),
@@ -32,6 +38,12 @@ def configure(connection=None):
 
 
 async def migrate():
+    """Открыть временное async-соединение и выполнить Alembic без постоянного пула.
+
+    Используется: online-ветка env.py через asyncio.run.
+    Параметры: нет; URL БД берётся через Settings().
+    Передаёт соединение configure и освобождает engine в finally.
+    """
     engine = create_async_engine(str(Settings().database_url), poolclass=pool.NullPool)
     try:
         async with engine.connect() as connection:

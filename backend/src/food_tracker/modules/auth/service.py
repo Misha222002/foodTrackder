@@ -37,11 +37,32 @@ from food_tracker.modules.users.models import User
 
 def normalize_email(email):
     # MVP treats both parts case-insensitively; no provider-specific dot/plus rewriting.
+    """Привести email к одному виду для поиска аккаунта и лимитов.
+
+    Используется: AuthService при поиске аккаунта и вычислении account_key.
+    Параметры: email — адрес из DTO или модели User.
+    Возвращает строку без крайних пробелов в casefold; правила точек/plus провайдера не применяет.
+    """
     return str(email).strip().casefold()
 
 
 class AuthService:
+    """Объединить правила аккаунта и авторизации в транзакционные сценарии.
+
+    Используется: auth/router.py и auth/dependencies.CurrentUser.
+    Параметры: session — AsyncSession запроса; settings — серверные Settings; clock — функция
+    UTC-времени.
+    Конструктор проверяет наличие ключей. Публичные методы выполняют регистрацию/коды/сеансы/сброс.
+    """
+
     def __init__(self, session, settings, clock):
+        """Подготовить зависимости auth-сценариев и отклонить ненастроенную авторизацию.
+
+        Используется: auth.dependencies.get_service.
+        Параметры: self — создаваемый сервис; session — AsyncSession; settings — Settings; clock —
+        часы.
+        Сохраняет зависимости и вызывает secret для обязательных ключей; при отсутствии ключа — 503.
+        """
         self.db, self.settings, self.clock = session, settings, clock
         for name in (
             "access_jwt_secret",
@@ -53,11 +74,25 @@ class AuthService:
             secret(settings, name)
 
     def account_key(self, email):
+        """Получить устойчивый HMAC-идентификатор email для лимитов и блокировок.
+
+        Используется: регистрация, вход, восстановление и session_claims.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; email — адрес
+        аккаунта.
+        Возвращает hex-строку, чтобы не хранить исходный email в счётчиках.
+        """
         return keyed_digest(secret(self.settings, "code_hmac_secret"), normalize_email(email))
 
     @asynccontextmanager
     async def transaction(self, account_key, ip):
-        """Serialize account/IP mutations, and commit failed-attempt counters too."""
+        """Сериализовать изменения аккаунта/IP и сохранить счётчики неуспешных попыток.
+
+        Используется: изменяющие auth-сценарии через async with.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; account_key — HMAC
+        аккаунта; ip — адрес соединения.
+        Берёт advisory locks в постоянном порядке. DomainError сохраняется после commit; иная
+        ошибка откатывает транзакцию.
+        """
         failure = None
         async with self.db.begin():
             keys = [f"account:{account_key}", f"ip:{ip}"]
@@ -79,6 +114,13 @@ class AuthService:
             raise failure
 
     async def limit(self, scope, identity, maximum, seconds):
+        """Учесть попытку в ограниченном временном окне и остановить перебор.
+
+        Используется: transaction, send_limits, check_code и login под блокировками.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; scope — вид
+        бюджета; identity — аккаунт/IP; maximum — предел; seconds — длина окна.
+        Обновляет счётчик без собственного commit; при исчерпании поднимает 429 с retryAfterSeconds.
+        """
         now = self.clock()
         bucket = keyed_digest(secret(self.settings, "code_hmac_secret"), f"{scope}:{identity}")
         row = await self.db.get(AuthRateLimit, bucket, with_for_update=True)
@@ -104,6 +146,14 @@ class AuthService:
         await self.db.flush()
 
     async def send_limits(self, account, ip, *, check_interval=True):
+        """Ограничить частоту писем и запросов отправки по аккаунту/IP.
+
+        Используется: register, resend, login и forgot_password.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; account — HMAC
+        аккаунта; ip — адрес; check_interval — проверять ли паузу после отправки.
+        Расходует часовые бюджеты. check_interval=False сохраняет бюджеты при отказе повторной
+        регистрации.
+        """
         last_sent = await self.db.scalar(
             select(EmailChallenge.sent_at)
             .where(EmailChallenge.account_key == account)
@@ -125,6 +175,13 @@ class AuthService:
         await self.limit("send:ip", ip, self.settings.code_send_ip_limit, 3600)
 
     def challenge_response(self, challenge):
+        """Сформировать публичный ответ о challenge без кода и email из БД.
+
+        Используется: сценарии выдачи/повторной отправки кода.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; challenge — запись
+        EmailChallenge.
+        Возвращает ChallengeResponse с ID, expires_at и resend_available_at.
+        """
         return ChallengeResponse(
             challenge_id=challenge.id,
             expires_at=challenge.expires_at,
@@ -133,6 +190,14 @@ class AuthService:
         )
 
     def set_code(self, challenge, user):
+        """Обновить одноразовый код и поставить зашифрованное письмо в outbox.
+
+        Используется: new_challenge и resend внутри общей транзакции.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; challenge —
+        изменяемая запись; user — User либо None для неприменимой операции.
+        Генерирует шесть цифр, хранит HMAC, обновляет сроки/попытки. При user=None получатель
+        отсутствует; SMTP здесь не вызывается.
+        """
         now = self.clock()
         code = f"{secrets.randbelow(1000000):06d}"
         challenge.code_digest = code_digest(
@@ -153,6 +218,13 @@ class AuthService:
         )
 
     async def new_challenge(self, user, account, purpose):
+        """Создать операцию подтверждения/сброса и погасить прежние коды того же назначения.
+
+        Используется: register, login и forgot_password.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; user — User либо
+        None; account — HMAC аккаунта; purpose — verify_email/reset_password.
+        Возвращает EmailChallenge после flush; commit остаётся у вызывающего сценария.
+        """
         now = self.clock()
         # One active challenge per account/purpose; resend cannot restore old codes.
         await self.db.execute(
@@ -177,6 +249,14 @@ class AuthService:
         return challenge
 
     async def register(self, email, password, ip):
+        """Начать регистрацию без замены пароля уже существующего аккаунта.
+
+        Используется: POST /auth/register.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; email — адрес из
+        формы; password — исходный пароль; ip — адрес соединения.
+        Возвращает ChallengeResponse. Подтверждённый email получает 409; неподтверждённый
+        продолжается с исходным паролем, иначе код не отправляется.
+        """
         account = self.account_key(email)
         async with self.transaction(account, ip):
             user = await self.db.scalar(
@@ -231,12 +311,28 @@ class AuthService:
 
     async def lookup_challenge(self, challenge_id, purpose):
         # Read key without holding a row lock; all writes take advisory account lock first.
+        """Узнать ключ аккаунта до захвата блокировок в фиксированном порядке.
+
+        Используется: resend, verify_email и reset_password.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; challenge_id —
+        UUID операции; purpose — ожидаемое назначение для вызывающего сценария.
+        Возвращает account_key либо строку UUID при отсутствии записи; завершает транзакцию
+        чтения. purpose здесь не проверяется: проверка выполняется под блокировкой позже.
+        """
         row = await self.db.get(EmailChallenge, challenge_id)
         account = row.account_key if row else str(challenge_id)
         await self.db.rollback()
         return account
 
     async def resend(self, challenge_id, ip):
+        """Выпустить свежий код подтверждения с соблюдением паузы и бюджетов.
+
+        Используется: POST /auth/verification/resend.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; challenge_id —
+        UUID начатого подтверждения; ip — адрес соединения.
+        Возвращает сроки того же challenge; прежний код теряет силу. Непригодная операция — 400,
+        ранняя отправка — 429.
+        """
         account = await self.lookup_challenge(challenge_id, "verify_email")
         async with self.transaction(account, ip):
             row = await self.db.get(EmailChallenge, challenge_id, with_for_update=True)
@@ -260,6 +356,13 @@ class AuthService:
         return result
 
     async def check_code(self, challenge_id, code, purpose, account, ip):
+        """Атомарно проверить назначение/срок/попытки кода и погасить успешный challenge.
+
+        Используется: verify_email и reset_password внутри transaction.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; challenge_id —
+        UUID; code — введённые цифры; purpose — назначение; account — HMAC; ip — адрес.
+        Возвращает запись challenge либо DomainError 400/429; неверная попытка тоже учитывается.
+        """
         await self.limit("guess:account", account, self.settings.code_attempt_account_limit, 3600)
         await self.limit("guess:ip", ip, self.settings.code_attempt_ip_limit, 3600)
         row = await self.db.get(EmailChallenge, challenge_id, with_for_update=True)
@@ -279,6 +382,14 @@ class AuthService:
         return row
 
     async def issue_tokens(self, user, auth_session=None):
+        """Создать access/refresh и сохранить историю refresh без исходного токена.
+
+        Используется: verify_email, login и refresh внутри транзакции.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; user — проверенный
+        User; auth_session — существующий сеанс при ротации или None.
+        Возвращает (TokenResponse, строка refresh, абсолютный срок сеанса). Новый refresh не
+        продлевает существующий сеанс.
+        """
         now = self.clock()
         if auth_session is None:
             auth_session = AuthSession(
@@ -315,6 +426,13 @@ class AuthService:
         return response, refresh, auth_session.expires_at
 
     async def verify_email(self, challenge_id, code, ip):
+        """Подтвердить владение почтой по одноразовому коду и открыть сеанс.
+
+        Используется: POST /auth/verify-email.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; challenge_id —
+        UUID подтверждения; code — шесть цифр; ip — адрес соединения.
+        Подтверждает User, гасит другие регистрационные коды и возвращает результат issue_tokens.
+        """
         account = await self.lookup_challenge(challenge_id, "verify_email")
         async with self.transaction(account, ip):
             row = await self.check_code(challenge_id, code, "verify_email", account, ip)
@@ -337,6 +455,14 @@ class AuthService:
         return result
 
     async def current_user(self, access):
+        """Установить текущего пользователя по JWT и действующему сеансу в БД.
+
+        Используется: auth.dependencies.get_current_user для защищённых ручек.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; access —
+        JWT-строка из Bearer-заголовка.
+        Возвращает User с актуальной ролью или 401. Проверяет подтверждение и отзыв/срок сеанса
+        после decode_token.
+        """
         claims = decode_token(self.settings, access, "access", self.clock())
         row = await self.db.scalar(
             select(User)
@@ -354,6 +480,14 @@ class AuthService:
         return row
 
     async def login(self, email, password, ip):
+        """Проверить пароль и продолжить подтверждение либо открыть новый сеанс.
+
+        Используется: POST /auth/login.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; email — адрес;
+        password — введённый пароль; ip — адрес соединения.
+        Возвращает VerificationRequired для неподтверждённого User либо результат issue_tokens;
+        неверный вход — 401, бюджеты — 429.
+        """
         from food_tracker.core.security import DUMMY_PASSWORD_HASH, verify_password
         from food_tracker.modules.auth.schemas import VerificationRequired
 
@@ -390,6 +524,14 @@ class AuthService:
         return result
 
     async def session_claims(self, raw_refresh):
+        """Проверить refresh JWT и определить ключ аккаунта до блокировок.
+
+        Используется: refresh и logout.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; raw_refresh —
+        строка из HttpOnly-cookie либо None.
+        Возвращает (claims, account_key), завершает чтение через rollback. Не заменяет дальнейшую
+        проверку записи refresh/сеанса.
+        """
         if not raw_refresh:
             raise DomainError(401, "SESSION_EXPIRED", "Войдите в аккаунт заново")
         claims = decode_token(self.settings, raw_refresh, "refresh", self.clock())
@@ -399,6 +541,14 @@ class AuthService:
         return claims, account
 
     async def refresh(self, raw_refresh, ip):
+        """Однократно заменить refresh и отозвать сеанс при повторе использованного токена.
+
+        Используется: POST /auth/refresh.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; raw_refresh —
+        cookie-токен; ip — адрес соединения.
+        Возвращает результат issue_tokens; под блокировками проверяет User/сеанс/историю и
+        сохраняет связь с новым токеном.
+        """
         claims, account = await self.session_claims(raw_refresh)
         async with self.transaction(account, ip):
             user = await self.db.get(User, UUID(claims["sub"]), with_for_update=True)
@@ -429,6 +579,14 @@ class AuthService:
         return result
 
     async def logout(self, raw_refresh, ip):
+        """Отозвать текущий сеанс с повторяемым безопасным выходом.
+
+        Используется: POST /auth/logout.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; raw_refresh —
+        cookie-токен либо None; ip — адрес соединения.
+        Возвращает None; отсутствие/истечение токена допустимо. Удаление cookie выполняет
+        HTTP-контроллер.
+        """
         try:
             claims, account = await self.session_claims(raw_refresh)
         except DomainError as error:
@@ -448,6 +606,14 @@ class AuthService:
                 auth_session.revoked_at = self.clock()
 
     async def forgot_password(self, email, ip):
+        """Создать код восстановления только для существующего подтверждённого аккаунта.
+
+        Используется: POST /auth/password/forgot.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; email — адрес из
+        формы; ip — адрес соединения.
+        Возвращает ChallengeResponse; неизвестный email — 404, неподтверждённый — 409; при отказе
+        письма/challenge не создаются.
+        """
         account = self.account_key(email)
         async with self.transaction(account, ip):
             await self.send_limits(account, ip)
@@ -491,6 +657,14 @@ class AuthService:
         return result
 
     async def reset_password(self, challenge_id, code, password, ip):
+        """Сменить пароль по коду и отозвать все сеансы аккаунта.
+
+        Используется: POST /auth/password/reset.
+        Параметры: self — экземпляр сервиса с сессией БД, настройками и часами; challenge_id —
+        UUID восстановления; code — шесть цифр; password — новый пароль; ip — адрес.
+        Меняет хеш, погашает коды и ставит уведомление в outbox. Возвращает None, автоматического
+        входа нет.
+        """
         account = await self.lookup_challenge(challenge_id, "reset_password")
         async with self.transaction(account, ip):
             row = await self.check_code(challenge_id, code, "reset_password", account, ip)

@@ -9,6 +9,11 @@ from pydantic.alias_generators import to_camel
 
 
 class ApiModel(BaseModel):
-    """Общая DTO: camelCase в JSON, snake_case в Python, запрет неизвестных полей."""
+    """Задать одинаковый формат DTO разных предметных модулей.
+
+    Используется: все DTO auth/users.
+    Параметры: именованные поля конкретного подкласса, snake_case или camelCase.
+    В JSON используется camelCase; неизвестные поля запрещаются, ORM-таблицы не определяются.
+    """
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")

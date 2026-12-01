@@ -4,7 +4,7 @@
 Это не проверки установки рабочего сервера: его настройки отдельно проверяет Settings.
 
 - [conftest.py](conftest.py) — общие fixtures; создаёт/удаляет собственную случайную тестовую БД.
-- [unit](unit/README.md) — отдельные механизмы: настройки/криптография/SMTP/.env/health.
+- [unit](unit/README.md) — отдельные механизмы: настройки/криптография/SMTP/health.
 - [integration](integration/README.md) — реальные миграции PostgreSQL и HTTP-сценарии auth/users.
 
 Из backend/: `uv run pytest -q`. Для интеграционных проверок задать TEST_DATABASE_URL

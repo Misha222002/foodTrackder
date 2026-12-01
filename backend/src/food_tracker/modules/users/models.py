@@ -17,6 +17,15 @@ DEFAULT_MEAL_TIMES = {"breakfast": "08:00", "lunch": "13:00", "dinner": "19:00",
 
 
 class User(Base):
+    """Хранить аккаунт и настройки профиля, сохраняя один ID при изменениях.
+
+    Используется: AuthService и UserService через SQLAlchemy.
+    Параметры: id/email/password_hash/email_verified_at/role — аккаунт;
+    display_name/timezone/meal_times — профиль;
+    revision — версия; created_at/updated_at — моменты создания/изменения.
+    Именованные значения задают mapped-столбцы; публичный ответ формируется отдельным UserResponse.
+    """
+
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("role IN ('USER', 'ADMIN')", name="valid_role"),

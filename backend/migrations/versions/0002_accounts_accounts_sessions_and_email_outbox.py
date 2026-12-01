@@ -15,6 +15,12 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Создать таблицы аккаунта, кодов, сеансов, лимитов и outbox.
+
+    Используется: alembic upgrade по цепочке ревизий.
+    Параметры: нет; соединение предоставляет Alembic.
+    Создаёт таблицы/индексы/ограничения; данные приложения не заполняет.
+    """
     op.create_table(
         "auth_rate_limits",
         sa.Column("bucket", sa.String(length=64), nullable=False),
@@ -162,6 +168,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Удалить схему блока аккаунта при откате ревизии.
+
+    Используется: alembic downgrade по цепочке ревизий.
+    Параметры: нет; соединение предоставляет Alembic.
+    Удаляет таблицы и их данные; тесты выполняют это только в своей случайной БД.
+    """
     op.drop_index(op.f("ix_refresh_tokens_session_id"), table_name="refresh_tokens")
     op.drop_index(op.f("ix_refresh_tokens_expires_at"), table_name="refresh_tokens")
     op.drop_table("refresh_tokens")

@@ -15,18 +15,33 @@ from food_tracker.modules.users.schemas import ProfileRequest, UserResponse
 
 
 class UserService:
-    """Сценарии профиля: транзакции, проверка версии и сохранение настроек."""
+    """Сохранять настройки профиля с проверкой версии и одной транзакцией.
+
+    Используется: users.dependencies.get_user_service и PUT /users/me.
+    Параметры: db — AsyncSession запроса; clock — функция UTC-времени.
+    Сервис не принимает ID от публичной формы: контроллер передаёт ID проверенного CurrentUser.
+    """
 
     def __init__(self, db: AsyncSession, clock: Clock):
+        """Подготовить зависимости сценария сохранения профиля.
+
+        Используется: get_user_service через Depends.
+        Параметры: self — сервис; db — AsyncSession; clock — функция времени.
+        Сохраняет зависимости, SQL-запрос не выполняет.
+        """
         self.db = db
         self.clock = clock
 
     async def update_profile(
         self, user_id: UUID, body: ProfileRequest, expected_etag: str | None
     ) -> UserResponse:
-        """Сохранить профиль user_id, если expected_etag совпадает с текущей версией.
+        """Сохранить профиль, если клиент редактировал актуальную версию.
 
-        body содержит имя, IANA-пояс и время приёмов пищи; при конфликте ввод не сохраняется.
+        Используется: users.router.update_me.
+        Параметры: self — сервис; user_id — UUID проверенного пользователя; body — ProfileRequest;
+        expected_etag — значение If-Match либо None.
+        Возвращает UserResponse после commit; без версии — 428, при конфликте — 412, при
+        исчезнувшем User — 401.
         """
         if not expected_etag:
             raise DomainError(428, "REVISION_REQUIRED", "Загрузите актуальный профиль")

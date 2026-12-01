@@ -14,6 +14,15 @@ from food_tracker.db.base import Base
 
 
 class EmailChallenge(Base):
+    """Хранить проверяемый одноразовый код и учёт его использования.
+
+    Используется: AuthService, worker и миграции.
+    Параметры: id/user_id/account_key — связи; purpose — назначение; code_digest — HMAC; attempts
+    — попытки;
+    created_at/sent_at/expires_at/consumed_at — моменты жизненного цикла.
+    SQLAlchemy-конструктор принимает именованные столбцы; изменение записи сохраняется транзакцией.
+    """
+
     __tablename__ = "email_challenges"
     __table_args__ = (
         CheckConstraint("purpose IN ('verify_email', 'reset_password')", name="valid_purpose"),
@@ -35,6 +44,13 @@ class EmailChallenge(Base):
 
 
 class AuthSession(Base):
+    """Связать токены с отзываемым сеансом и абсолютным сроком.
+
+    Используется: AuthService, worker и миграции.
+    Параметры: id/user_id — связи; created_at/expires_at — срок; revoked_at — момент отзыва.
+    SQLAlchemy-конструктор принимает именованные столбцы; изменение записи сохраняется транзакцией.
+    """
+
     __tablename__ = "auth_sessions"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -45,6 +61,14 @@ class AuthSession(Base):
 
 
 class RefreshToken(Base):
+    """Обнаруживать повтор использованного refresh по сохранённой истории.
+
+    Используется: AuthService, worker и миграции.
+    Параметры: jti/session_id — связи; token_digest — отпечаток; expires_at/used_at — сроки;
+    replaced_by_jti — замена.
+    SQLAlchemy-конструктор принимает именованные столбцы; изменение записи сохраняется транзакцией.
+    """
+
     __tablename__ = "refresh_tokens"
 
     jti: Mapped[UUID] = mapped_column(primary_key=True)
@@ -58,6 +82,14 @@ class RefreshToken(Base):
 
 
 class AuthRateLimit(Base):
+    """Хранить общий для процессов счётчик попыток по аккаунту/IP.
+
+    Используется: AuthService, worker и миграции.
+    Параметры: bucket — HMAC ключа бюджета; window_started_at/expires_at — окно; count — число
+    попыток.
+    SQLAlchemy-конструктор принимает именованные столбцы; изменение записи сохраняется транзакцией.
+    """
+
     __tablename__ = "auth_rate_limits"
 
     bucket: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -67,6 +99,15 @@ class AuthRateLimit(Base):
 
 
 class EmailOutbox(Base):
+    """Сохранить письмо вместе с изменением аккаунта и доставить с повтором.
+
+    Используется: AuthService, worker и миграции.
+    Параметры: id/user_id/challenge_id — связи; recipient — адрес; encrypted_payload — тело;
+    attempts — попытки;
+    available_at/expires_at/leased_until/sent_at — планирование и доставка.
+    SQLAlchemy-конструктор принимает именованные столбцы; изменение записи сохраняется транзакцией.
+    """
+
     __tablename__ = "email_outbox"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

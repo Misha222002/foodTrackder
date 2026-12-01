@@ -11,6 +11,13 @@ from food_tracker.modules.auth.mail import SmtpMailer
 @pytest.mark.anyio
 @pytest.mark.parametrize("mode", ["ssl", "starttls"])
 async def test_external_smtp_verifies_certificate_before_sending_credentials(monkeypatch, mode):
+    """Проверить TLS-проверку сертификата и порядок защиты/входа/отправки на подставном SMTP.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: monkeypatch — fixture для временной подмены окружения/SMTP; mode — параметр
+    ssl/starttls.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     settings = Settings(
         _env_file=None,
         smtp_host="smtp.example.org",
@@ -49,6 +56,12 @@ async def test_external_smtp_verifies_certificate_before_sending_credentials(mon
 
 @pytest.mark.anyio
 async def test_invalid_smtp_certificate_never_falls_back_to_plaintext(monkeypatch):
+    """Проверить отсутствие отката к незащищённой отправке после ошибки сертификата.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: monkeypatch — fixture для временной подмены окружения/SMTP.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     settings = Settings(_env_file=None, smtp_host="smtp.example.org", smtp_ssl=True, smtp_port=465)
     monkeypatch.setattr(
         "food_tracker.modules.auth.mail.smtplib.SMTP_SSL",
@@ -70,6 +83,12 @@ async def test_invalid_smtp_certificate_never_falls_back_to_plaintext(monkeypatc
     ],
 )
 def test_invalid_smtp_configuration_fails_without_exposing_secrets(values):
+    """Проверить отказ противоречивых настроек без вывода секретного input.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: values — набор неправильных SMTP-настроек.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     with pytest.raises(ValidationError) as error:
         Settings(_env_file=None, **values)
     assert "input_value" not in str(error.value)

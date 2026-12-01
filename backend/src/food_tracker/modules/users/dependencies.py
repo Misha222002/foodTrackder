@@ -14,7 +14,12 @@ from food_tracker.modules.users.service import UserService
 
 
 def get_user_service(request: Request, session: Annotated[AsyncSession, Depends(get_session)]):
-    """Выдать сервис профиля с общей сессией запроса и подменяемыми часами."""
+    """Создать UserService с зависимостями текущего запроса.
+
+    Используется: users.router через Service.
+    Параметры: request — контекст с clock; session — AsyncSession через Depends(get_session).
+    Возвращает UserService; проверку личности выполняет CurrentUser отдельно.
+    """
     return UserService(session, request.app.state.clock)
 
 

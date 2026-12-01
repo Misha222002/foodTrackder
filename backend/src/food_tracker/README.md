@@ -8,7 +8,7 @@ Uvicorn использует объект `food_tracker.main:app`.
 |---|---|---|
 | [application](application/README.md) | Жизненный цикл, middleware, обработчики ошибок | Как запускается API и обрабатывается запрос |
 | [api](api/README.md) | Системный health endpoint и общая DTO | Готовность сервиса и формат JSON |
-| [core](core/README.md) | Настройки, время, ошибки, операции авторизации, локальная setup-утилита | Откуда берутся параметры и общие механизмы |
+| [core](core/README.md) | Настройки, время, ошибки, операции авторизации | Откуда берутся параметры и общие механизмы |
 | [db](db/README.md) | ORM-основа, engine и сессия запроса | Подключение к PostgreSQL |
 | [modules](modules/README.md) | Предметные модули auth и users | Регистрация, вход и профиль |
 

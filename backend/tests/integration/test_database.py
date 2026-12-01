@@ -9,6 +9,12 @@ from food_tracker.main import create_app
 
 @pytest.mark.anyio
 async def test_migrations_and_real_api(migrated_database_url):
+    """Проверить схему БД, повтор миграций, check, откат/upgrade и health с PostgreSQL.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: migrated_database_url — fixture с URL своей случайной БД и функцией Alembic.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     database_url, migrate = migrated_database_url
     dsn = make_url(database_url).set(drivername="postgresql").render_as_string(hide_password=False)
     with psycopg.connect(dsn) as connection:
@@ -45,6 +51,12 @@ async def test_migrations_and_real_api(migrated_database_url):
 
 @pytest.mark.anyio
 async def test_real_unavailable_database_returns_503():
+    """Проверить безопасный ответ 503 при недоступном порте PostgreSQL.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: нет внешних аргументов.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     config = Settings(
         database_url="postgresql+psycopg://unused:unused@127.0.0.1:1/unavailable",
         mail_worker_enabled=False,

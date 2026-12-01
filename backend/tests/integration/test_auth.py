@@ -15,6 +15,12 @@ from food_tracker.modules.users.models import User
 
 @pytest.fixture
 async def auth_env(migrated_database_url):
+    """Создать изолированный auth-стенд с управляемым временем и подставной почтой.
+
+    Используется: auth-тесты pytest.
+    Параметры: migrated_database_url — fixture с URL своей случайной БД и функцией Alembic.
+    Выдаёт (app, client, now, mailer, code); кодов в настоящие ящики не отправляет.
+    """
     url, _ = migrated_database_url
     settings = Settings(
         database_url=url,
@@ -43,6 +49,12 @@ async def auth_env(migrated_database_url):
         client.headers["X-CSRF-Token"] = csrf
 
         async def code():
+            """Доставить тестовый outbox в MemoryMailer и извлечь шестизначный код.
+
+            Используется: auth-тесты через fixture auth_env.
+            Параметры: нет внешних аргументов.
+            Аргументов нет; app/settings/mailer берутся из замыкания; возвращает строку кода.
+            """
             await deliver_pending(app.state.session_factory, settings, mailer, app.state.clock)
             return re.search(r"\b[0-9]{6}\b", mailer.messages[-1][2])[0]
 
@@ -50,6 +62,12 @@ async def auth_env(migrated_database_url):
 
 
 async def register(client, email="Person@example.org"):
+    """Начать регистрацию тестового аккаунта и потребовать ответ 202 без access.
+
+    Используется: auth-тесты и verified.
+    Параметры: client — тестовый HTTPX-клиент с Origin/CSRF; email — адрес тестового аккаунта.
+    Возвращает challengeId для дальнейшей проверки письма.
+    """
     response = await client.post(
         "/api/v1/auth/register", json={"email": email, "password": "a long password 123"}
     )
@@ -60,6 +78,12 @@ async def register(client, email="Person@example.org"):
 
 @pytest.mark.anyio
 async def test_registration_verification_secure_cookie_and_no_public_role(auth_env):
+    """Проверить регистрацию до/после кода, защищённую cookie и запрет публичного назначения роли.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, _, mailer, code = auth_env
     challenge = await register(client)
     assert (await client.get("/api/v1/users/me")).status_code == 401
@@ -98,6 +122,12 @@ async def test_registration_verification_secure_cookie_and_no_public_role(auth_e
 
 @pytest.mark.anyio
 async def test_attempts_resend_expiry_and_password_not_replaced(auth_env):
+    """Проверить сроки/попытки/повтор кода и сохранность исходного пароля.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, now, _, code = auth_env
     challenge = await register(client)
     original = await code()
@@ -147,6 +177,12 @@ async def test_attempts_resend_expiry_and_password_not_replaced(auth_env):
 
 @pytest.mark.anyio
 async def test_csrf_origin_and_uniform_validation(auth_env):
+    """Проверить отказы чужого Origin/CSRF и единый безопасный ответ ошибок формы.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     _, client, _, _, _ = auth_env
     body = {"email": "me@example.org", "password": "sufficient password"}
     response = await client.post(
@@ -166,6 +202,13 @@ async def test_csrf_origin_and_uniform_validation(auth_env):
 
 
 async def verified(client, code, email="Person@example.org"):
+    """Подготовить подтверждённого пользователя для сценария, не повторяя код теста.
+
+    Используется: auth-тесты входа/профиля/сеансов.
+    Параметры: client — тестовый HTTPX-клиент с Origin/CSRF; code — функция получения кода из
+    подставного outbox; email — адрес тестового аккаунта.
+    Регистрирует, получает тестовый код и подтверждает его; возвращает access-токен.
+    """
     challenge = await register(client, email)
     response = await client.post(
         "/api/v1/auth/verify-email", json={"challengeId": challenge, "code": await code()}
@@ -176,6 +219,12 @@ async def verified(client, code, email="Person@example.org"):
 
 @pytest.mark.anyio
 async def test_login_unverified_refresh_absolute_expiry_and_logout(auth_env):
+    """Проверить вход до подтверждения, абсолютный срок refresh и отзыв сеанса при выходе.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, now, _, code = auth_env
     challenge = await register(client)
     credentials = {"email": "PERSON@example.org", "password": "a long password 123"}
@@ -220,6 +269,12 @@ async def test_login_unverified_refresh_absolute_expiry_and_logout(auth_env):
 
 @pytest.mark.anyio
 async def test_concurrent_refresh_replay_revokes_session_and_access(auth_env):
+    """Проверить, что конкурентный повтор refresh отзывает сеанс и прежний access.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     import asyncio
 
     from food_tracker.modules.auth.models import AuthSession, RefreshToken
@@ -246,6 +301,12 @@ async def test_concurrent_refresh_replay_revokes_session_and_access(auth_env):
 
 @pytest.mark.anyio
 async def test_reset_revokes_all_sessions_and_requires_normal_login(auth_env):
+    """Проверить смену пароля по коду, отзыв всех сеансов и требование нового входа.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, now, mailer, code = auth_env
     first_access = await verified(client, code)
     second = await client.post(
@@ -316,6 +377,12 @@ async def test_reset_revokes_all_sessions_and_requires_normal_login(auth_env):
 
 @pytest.mark.anyio
 async def test_forgot_unknown_returns_error_without_challenge_or_mail(auth_env):
+    """Проверить 404 для неизвестного email без создания кода или письма.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, now, mailer, code = auth_env
     response = await client.post(
         "/api/v1/auth/password/forgot", json={"email": "absent@example.org"}
@@ -345,6 +412,12 @@ async def test_forgot_unknown_returns_error_without_challenge_or_mail(auth_env):
 
 @pytest.mark.anyio
 async def test_forgot_unverified_requires_confirmation_without_recovery_mail(auth_env):
+    """Проверить 409 для неподтверждённого email без письма восстановления.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, now, mailer, code = auth_env
     challenge = await register(client)
     await code()
@@ -366,6 +439,12 @@ async def test_forgot_unverified_requires_confirmation_without_recovery_mail(aut
 
 @pytest.mark.anyio
 async def test_forgot_missing_account_requests_still_consume_rate_budget(auth_env):
+    """Проверить, что запросы восстановления отсутствующего аккаунта расходуют лимит.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, _, mailer, _ = auth_env
     app.state.settings.code_send_account_limit = 2
     for _ in range(2):
@@ -382,6 +461,12 @@ async def test_forgot_missing_account_requests_still_consume_rate_budget(auth_en
 
 @pytest.mark.anyio
 async def test_single_use_code_under_concurrency_and_aggregate_limit(auth_env):
+    """Проверить одноразовость кода при конкуренции и общий бюджет попыток.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     import asyncio
 
     app, client, now, _, code = auth_env
@@ -414,6 +499,12 @@ async def test_single_use_code_under_concurrency_and_aggregate_limit(auth_env):
 
 @pytest.mark.anyio
 async def test_profile_validation_revision_isolation_and_current_role(auth_env):
+    """Проверить валидацию/версию профиля, изоляцию аккаунтов и актуальную роль из БД.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, _, _, code = auth_env
     access = await verified(client, code)
     headers = {"Authorization": f"Bearer {access}"}
@@ -461,6 +552,12 @@ async def test_profile_validation_revision_isolation_and_current_role(auth_env):
 
 @pytest.mark.anyio
 async def test_concurrent_profile_updates_preserve_winner_and_etag(auth_env):
+    """Проверить, что из двух сохранений версии проходит одно и его данные/ETag сохраняются.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     import asyncio
 
     _, client, _, _, code = auth_env
@@ -493,6 +590,12 @@ async def test_concurrent_profile_updates_preserve_winner_and_etag(auth_env):
 
 @pytest.mark.anyio
 async def test_mail_retry_cleanup_and_refresh_history_retention(auth_env):
+    """Проверить повтор доставки, очистку и сохранение refresh-истории до конца сеанса.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     from food_tracker.modules.auth.cleanup import cleanup
     from food_tracker.modules.auth.models import AuthSession, RefreshToken
 
@@ -500,7 +603,20 @@ async def test_mail_retry_cleanup_and_refresh_history_retention(auth_env):
     challenge = await register(client)
 
     class UnavailableMailer:
+        """Смоделировать временный отказ почты и проверить повтор доставки.
+
+        Используется: тест outbox/cleanup.
+        Параметры: нет внешних аргументов.
+        Конструктор без параметров; send всегда поднимает OSError, внешней сети нет.
+        """
+
         async def send(self, *args):
+            """Смоделировать отказ адаптера при отправке письма.
+
+            Используется: тестовый UnavailableMailer.
+            Параметры: нет внешних аргументов.
+            Аргументы письма игнорируются; поднимает OSError для ветки повтора.
+            """
             raise OSError("temporary provider failure")
 
     await deliver_pending(
@@ -531,6 +647,12 @@ async def test_mail_retry_cleanup_and_refresh_history_retention(auth_env):
 
 @pytest.mark.anyio
 async def test_signed_access_cannot_bypass_confirmation_and_absolute_session_expiry(auth_env):
+    """Проверить, что корректная подпись access не обходит подтверждение почты/срок сеанса.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     from uuid import uuid4
 
     from food_tracker.core.security import encode_token
@@ -574,6 +696,12 @@ async def test_signed_access_cannot_bypass_confirmation_and_absolute_session_exp
 
 @pytest.mark.anyio
 async def test_registration_resumes_unverified_account_after_initial_code_expired(auth_env):
+    """Проверить продолжение старой регистрации после истечения кода с исходным паролем.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     from uuid import UUID
 
     app, client, now, mailer, code = auth_env
@@ -615,6 +743,12 @@ async def test_registration_resumes_unverified_account_after_initial_code_expire
 async def test_repeated_registration_preserves_unverified_password_and_refuses_verified_email(
     auth_env,
 ):
+    """Проверить сохранность неподтверждённого аккаунта и отказ регистрации подтверждённого.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     from uuid import UUID
 
     app, client, now, mailer, code = auth_env
@@ -651,6 +785,12 @@ async def test_repeated_registration_preserves_unverified_password_and_refuses_v
 
 
 async def auth_data_snapshot(app):
+    """Снять значения auth-таблиц для проверки отсутствия побочных изменений.
+
+    Используется: тесты повторной регистрации.
+    Параметры: app — тестовое приложение с фабрикой сессий.
+    Возвращает снимок доменных строк; отдельные бюджеты попыток не включаются.
+    """
     from food_tracker.modules.auth.models import AuthSession, RefreshToken
 
     async with app.state.session_factory() as db:
@@ -671,6 +811,14 @@ async def test_confirmed_email_registration_is_rejected_without_changing_account
     email,
     attempted_password,
 ):
+    """Проверить отказ дублирующей регистрации при разных адресах/паролях без побочных записей.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и
+    MemoryMailer; email — адрес тестового аккаунта; attempted_password — пароль повторной попытки
+    регистрации.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, _, mailer, code = auth_env
     access = await verified(client, code)
     original_refresh = client.cookies["ft_refresh"]
@@ -712,6 +860,12 @@ async def test_confirmed_email_registration_is_rejected_without_changing_account
 
 @pytest.mark.anyio
 async def test_concurrent_confirmed_registrations_both_refuse_without_side_effects(auth_env):
+    """Проверить параллельные отказы повторной регистрации без изменения аккаунта/сеансов.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     import asyncio
 
     app, client, _, mailer, code = auth_env
@@ -734,6 +888,12 @@ async def test_concurrent_confirmed_registrations_both_refuse_without_side_effec
 
 @pytest.mark.anyio
 async def test_confirmed_registration_errors_still_consume_rate_budget(auth_env):
+    """Проверить сохранение лимитов при повторных отказах регистрации подтверждённого email.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: auth_env — fixture с приложением, HTTPS-клиентом, управляемыми часами и MemoryMailer.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     app, client, _, _, code = auth_env
     await verified(client, code)
     # Initial registration consumed one send budget item.

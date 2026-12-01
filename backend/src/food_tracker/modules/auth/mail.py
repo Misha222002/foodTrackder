@@ -25,23 +25,71 @@ from food_tracker.modules.auth.models import EmailOutbox
 
 
 class Mailer(Protocol):
-    async def send(self, recipient: str, subject: str, body: str) -> None: ...
+    """Задать интерфейс отправки, чтобы тесты не зависели от настоящего SMTP.
+
+    Используется: worker доставки и SmtpMailer/MemoryMailer.
+    Параметры: экземпляр реализации должен предоставлять async send(recipient, subject, body).
+    Сам протокол не подключается к почте и не требует конструктора с параметрами.
+    """
+
+    async def send(self, recipient: str, subject: str, body: str) -> None:
+        """Передать одно письмо выбранному адаптеру доставки.
+
+        Используется: deliver_pending через интерфейс Mailer.
+        Параметры: self — реализация адаптера; recipient — email; subject — тема; body — текст.
+        Реализация возвращает None при принятии письма либо поднимает исключение.
+        """
+        ...
 
 
 @dataclass
 class MemoryMailer:
+    """Сохранить письма в памяти для проверки кодов без внешней отправки.
+
+    Используется: fixtures auth-тестов вместо SMTP-адаптера.
+    Параметры: messages — список троек (получатель, тема, текст), передаваемый конструктору
+    dataclass.
+    send добавляет запись в этот список, сетевых обращений нет.
+    """
+
     messages: list[tuple[str, str, str]]
 
     async def send(self, recipient, subject, body):
+        """Добавить одно письмо в тестовый список.
+
+        Используется: deliver_pending в тестах.
+        Параметры: self — MemoryMailer; recipient — email; subject — тема; body — текст.
+        Возвращает None; тест может извлечь код из messages.
+        """
         self.messages.append((recipient, subject, body))
 
 
 class SmtpMailer:
+    """Отправлять письма через настроенный SMTP с проверенным TLS-соединением.
+
+    Используется: main.create_app и scripts/check_smtp.py.
+    Параметры: settings — серверные Settings: SMTP-host/port/режим/логин/пароль/отправитель.
+    Блокирующие SMTP-операции выполняются в рабочем потоке, не внутри транзакции outbox.
+    """
+
     def __init__(self, settings):
+        """Сохранить настройки почтового транспорта без подключения к сети.
+
+        Используется: создание адаптера приложением или SMTP-командой.
+        Параметры: self — создаваемый адаптер; settings — серверные Settings.
+        Возвращает None; соединение открывается только в _connection.
+        """
         self.settings = settings
 
     @contextmanager
     def _connection(self):
+        """Открыть, защитить и затем закрыть SMTP-соединение.
+
+        Используется: send/check_connection через with.
+        Параметры: self — адаптер с SMTP-настройками, иных аргументов нет.
+        Выдаёт SMTP-клиент после TLS/входа; ошибки сертификата и авторизации передаются
+        вызывающему коду.
+        """
         settings = self.settings
         options = {"timeout": 10, "local_hostname": "food-tracker.local"}
         if settings.smtp_ssl:
@@ -61,7 +109,20 @@ class SmtpMailer:
             yield smtp
 
     async def check_connection(self):
+        """Проверить SMTP-вход и NOOP без отправки письма.
+
+        Используется: scripts/check_smtp.py.
+        Параметры: self — адаптер с настройками, иных аргументов нет.
+        Возвращает None или исключение соединения/входа; операция идёт в рабочем потоке.
+        """
+
         def check():
+            """Выполнить блокирующую проверку SMTP в рабочем потоке.
+
+            Используется: check_connection через anyio.to_thread.run_sync.
+            Параметры: аргументов нет; адаптер self берётся из замыкания.
+            Открывает соединение и требует ответ 250 на NOOP; писем не отправляет.
+            """
             with self._connection() as smtp:
                 status, _ = smtp.noop()
                 if status != 250:
@@ -70,7 +131,20 @@ class SmtpMailer:
         await anyio.to_thread.run_sync(check)
 
     async def send(self, recipient, subject, body):
+        """Сформировать MIME-письмо и передать его SMTP-серверу.
+
+        Используется: deliver_pending или явно выбранная пробная отправка.
+        Параметры: self — адаптер; recipient — email; subject — тема; body — текст письма.
+        Возвращает None после SMTP-приёма; это не подтверждает попадание во входящие.
+        """
+
         def deliver():
+            """Выполнить блокирующую SMTP-отправку в рабочем потоке.
+
+            Используется: send через anyio.to_thread.run_sync.
+            Параметры: аргументов нет; recipient/subject/body и self берутся из замыкания send.
+            Создаёт EmailMessage и вызывает send_message в защищённом соединении.
+            """
             message = EmailMessage()
             message["From"] = self.settings.smtp_sender
             message["To"] = recipient
@@ -93,6 +167,14 @@ def enqueue(
     body: str,
     challenge=None,
 ):
+    """Записать зашифрованное задание письма в транзакцию бизнес-сценария.
+
+    Используется: AuthService.set_code и reset_password.
+    Параметры: session — AsyncSession; settings — ключ outbox; now — время; user_id/challenge —
+    связи;
+    recipient — email либо None; subject/body — тема и текст.
+    Добавляет EmailOutbox без commit и без SMTP; при challenge срок совпадает с кодом, иначе сутки.
+    """
     encrypted = (
         Fernet(secret(settings, "mail_encryption_key").encode())
         .encrypt(json.dumps({"subject": subject, "body": body}).encode())
@@ -111,6 +193,14 @@ def enqueue(
 
 
 async def deliver_pending(factory, settings, mailer: Mailer, clock, limit=20):
+    """Доставить ограниченную пачку заданий с lease и повтором временных ошибок.
+
+    Используется: mail_worker и auth-тесты.
+    Параметры: factory — фабрика сессий; settings — ключ outbox; mailer — адаптер; clock — часы;
+    limit — размер пачки.
+    Возвращает None. Закрывает транзакцию до SMTP, при ошибке откладывает повтор, после успеха
+    очищает тело.
+    """
     for _ in range(limit):
         now = clock()
         async with factory() as session, session.begin():
@@ -157,6 +247,13 @@ async def deliver_pending(factory, settings, mailer: Mailer, clock, limit=20):
 
 
 async def mail_worker(factory, settings, mailer, clock):
+    """Регулярно доставлять outbox и очищать истёкшие записи без остановки при временной ошибке.
+
+    Используется: application.lifespan через asyncio.create_task.
+    Параметры: factory — фабрика AsyncSession; settings — период опроса/ключ; mailer — адаптер;
+    clock — часы.
+    Работает до отмены задачи; cleanup выполняется примерно раз в час.
+    """
     from food_tracker.modules.auth.cleanup import cleanup
 
     last_cleanup = None
