@@ -1,3 +1,10 @@
+"""Системный HTTP endpoint GET /api/v1/health: доступность API и PostgreSQL.
+
+Подключается в main.create_app как health_router. Авторизация и профиль находятся в
+modules/auth/router.py и modules/users/router.py и подключаются там же отдельно.
+Это публичная проверка SELECT 1, не полная проверка всех сценариев приложения.
+"""
+
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -14,6 +21,13 @@ router = APIRouter(prefix="/api/v1", tags=["system"])
 
 
 class HealthResponse(BaseModel):
+    """Зафиксировать успешный ответ проверки готовности API/БД.
+
+    Используется: GET /api/v1/health и OpenAPI.
+    Параметры: status и database — строки ok.
+    Модель ответа выдаётся только после успешного SELECT 1.
+    """
+
     status: Literal["ok"]
     database: Literal["ok"]
 
@@ -28,6 +42,12 @@ class HealthResponse(BaseModel):
 async def get_health(
     request: Request, session: Annotated[AsyncSession, Depends(get_session)]
 ) -> HealthResponse | JSONResponse:
+    """Проверить доступность API и PostgreSQL реальным SELECT 1.
+
+    Публичная ручка без тела, заголовков авторизации и пользовательских параметров.
+    - request: контекст HTTP-запроса с requestId для ответа об ошибке.
+    - session: сессия БД, предоставляемая сервером; наружу параметры подключения не выдаются.
+    """
     try:
         await session.execute(text("SELECT 1"))
     except (SQLAlchemyError, OSError):

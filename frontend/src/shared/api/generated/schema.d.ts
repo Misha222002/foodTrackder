@@ -11,9 +11,299 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Check API and database readiness */
+        /**
+         * Check API and database readiness
+         * @description Проверить доступность API и PostgreSQL реальным SELECT 1.
+         *
+         *     Публичная ручка без тела, заголовков авторизации и пользовательских параметров.
+         *     - request: контекст HTTP-запроса с requestId для ответа об ошибке.
+         *     - session: сессия БД, предоставляемая сервером; наружу параметры подключения не выдаются.
+         */
         get: operations["get_health"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/csrf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Csrf
+         * @description Выдать CSRF-токен для последующих запросов, изменяющих состояние.
+         *
+         *     Параметры:
+         *     - request: текущие cookie; действительный CSRF-токен используется повторно.
+         *     - response: HTTP-ответ для защищённой CSRF-cookie; сам токен также возвращается в JSON.
+         *     - service: настройки и часы авторизации, предоставляемые сервером.
+         */
+        get: operations["csrf_api_v1_auth_csrf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register
+         * @description Начать регистрацию или продолжить неподтверждённую с исходным паролем.
+         *
+         *     Параметры:
+         *     - body: email — адрес для подтверждения; password — пароль от 12 до 128 символов.
+         *     - request: IP соединения для ограничения попыток.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Возвращает challengeId и сроки кода; подтверждённый email получает 409.
+         *     Требуются разрешённый Origin и X-CSRF-Token, совпадающий с подписанной cookie.
+         */
+        post: operations["register_api_v1_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Email
+         * @description Подтвердить почту одноразовым кодом и открыть сеанс.
+         *
+         *     Параметры:
+         *     - body: challengeId — ID запроса подтверждения; code — шесть цифр из письма.
+         *     - request: IP для лимитов и часы для срока cookie.
+         *     - response: HTTP-ответ для HttpOnly refresh-cookie; access-токен возвращается в JSON.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Требуются разрешённый Origin и X-CSRF-Token.
+         */
+        post: operations["verify_email_api_v1_auth_verify_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verification/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend
+         * @description Отправить новый код подтверждения и сделать предыдущий недействительным.
+         *
+         *     Параметры:
+         *     - body: challengeId — ID начатого подтверждения; произвольный email не принимается.
+         *     - request: IP соединения для лимитов отправки.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Возвращает новый challengeId и сроки; действуют интервал отправки, Origin и CSRF.
+         */
+        post: operations["resend_api_v1_auth_verification_resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login
+         * @description Проверить пароль и открыть сеанс либо запросить подтверждение почты.
+         *
+         *     Параметры:
+         *     - body: email и password — учётные данные существующего аккаунта.
+         *     - request: IP для лимитов и часы для срока cookie.
+         *     - response: HTTP-ответ для refresh-cookie при успешном входе.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Неподтверждённая почта получает challenge без access-токена. Нужны Origin и CSRF.
+         */
+        post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh
+         * @description Обновить access-токен и однократно заменить refresh-токен.
+         *
+         *     Параметры:
+         *     - request: HttpOnly ft_refresh cookie и IP для лимитов; токен в теле не принимается.
+         *     - response: HTTP-ответ для новой refresh-cookie с прежним предельным сроком сеанса.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Повтор использованного refresh отзывает сеанс. Требуются Origin и CSRF.
+         */
+        post: operations["refresh_api_v1_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description Закрыть текущий сеанс и удалить refresh-cookie; повторный выход допустим.
+         *
+         *     Параметры:
+         *     - request: ft_refresh cookie определяет отзываемый сеанс; IP используется для лимитов.
+         *     - response: HTTP-ответ для удаления cookie.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Успешный ответ 204 без тела. Требуются Origin и CSRF.
+         */
+        post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgot Password
+         * @description Начать восстановление пароля подтверждённого аккаунта.
+         *
+         *     Параметры:
+         *     - body: email — адрес аккаунта, на который отправляется код восстановления.
+         *     - request: IP соединения для лимитов отправки.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     Возвращает challengeId и сроки; неизвестный email — 404, неподтверждённый — 409.
+         *     Требуются разрешённый Origin и X-CSRF-Token.
+         */
+        post: operations["forgot_password_api_v1_auth_password_forgot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Password
+         * @description Сохранить новый пароль по одноразовому коду и отозвать все сеансы аккаунта.
+         *
+         *     Параметры:
+         *     - body: challengeId — ID восстановления; code — шесть цифр из письма;
+         *       newPassword — новый пароль от 12 до 128 символов.
+         *     - request: IP соединения для ограничения попыток кода.
+         *     - response: HTTP-ответ для удаления прежней refresh-cookie.
+         *     - service: сервис авторизации, предоставляемый сервером.
+         *
+         *     После сброса нужен обычный вход. Требуются Origin и CSRF.
+         */
+        post: operations["reset_password_api_v1_auth_password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Me
+         * @description Получить профиль текущего пользователя и его версию в ETag.
+         *
+         *     Параметры:
+         *     - user: пользователь, проверенный по Bearer access-токену; чужой ID не принимается.
+         *     - response: HTTP-ответ, в который записывается ETag для последующего сохранения.
+         */
+        get: operations["me_api_v1_users_me_get"];
+        /**
+         * Update Me
+         * @description Сохранить свои настройки, не затирая изменения из другого окна.
+         *
+         *     Параметры:
+         *     - body: displayName — имя; timezone — IANA-пояс; mealTimes — время приёмов в HH:mm.
+         *     - response: HTTP-ответ для новой версии ETag после сохранения.
+         *     - user: текущий пользователь, определённый по Bearer access-токену.
+         *     - service: сервис профиля, предоставляемый сервером.
+         *     - if_match: заголовок If-Match с ETag последнего GET /users/me; без него 428,
+         *       при несовпадении версии 412.
+         */
+        put: operations["update_me_api_v1_users_me_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -25,7 +315,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** ApiError */
+        /**
+         * ApiError
+         * @description Согласовать формат ошибки сервера для клиента и OpenAPI.
+         *
+         *     Используется: контроллеры/обработчики ошибок и схемы responses.
+         *     Параметры: code — машинный код; message — текст; details — безопасные детали; requestId — ID
+         *     запроса.
+         *     Pydantic-модель сериализуется в JSON; не содержит исходные секретные значения.
+         */
         ApiError: {
             /** Code */
             code: string;
@@ -38,7 +336,90 @@ export interface components {
             /** Requestid */
             requestId: string;
         };
-        /** HealthResponse */
+        /**
+         * ChallengeResponse
+         * @description Сообщить клиенту ID операции и время действия без выдачи кода.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: challenge_id — UUID; expires_at — срок; resend_available_at — время повторной
+         *     отправки.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        ChallengeResponse: {
+            /**
+             * Challengeid
+             * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
+             */
+            challengeId: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /**
+             * Resendavailableat
+             * Format: date-time
+             */
+            resendAvailableAt: string;
+        };
+        /**
+         * CodeRequest
+         * @description Проверить форму подтверждения email или кода восстановления.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: challenge_id — UUID операции; code — строка из шести цифр.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        CodeRequest: {
+            /**
+             * Challengeid
+             * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
+             */
+            challengeId: string;
+            /**
+             * Code
+             * @description Одноразовый шестизначный код из письма
+             */
+            code: string;
+        };
+        /**
+         * CsrfResponse
+         * @description Выдать CSRF-токен для заголовка последующих auth POST.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: csrf_token — подписанная строка, соответствующая cookie.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        CsrfResponse: {
+            /** Csrftoken */
+            csrfToken: string;
+        };
+        /**
+         * ForgotPasswordRequest
+         * @description Проверить адрес для запроса восстановления пароля.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: email — адрес аккаунта, существование проверит сервис.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        ForgotPasswordRequest: {
+            /**
+             * Email
+             * Format: email
+             * @description Email аккаунта; пробелы по краям и регистр нормализуются
+             */
+            email: string;
+        };
+        /**
+         * HealthResponse
+         * @description Зафиксировать успешный ответ проверки готовности API/БД.
+         *
+         *     Используется: GET /api/v1/health и OpenAPI.
+         *     Параметры: status и database — строки ok.
+         *     Модель ответа выдаётся только после успешного SELECT 1.
+         */
         HealthResponse: {
             /**
              * Status
@@ -50,6 +431,254 @@ export interface components {
              * @constant
              */
             database: "ok";
+        };
+        /**
+         * LoginRequest
+         * @description Проверить форму обычного входа.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: email — адрес; password — текущий SecretStr длиной 1–128.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        LoginRequest: {
+            /**
+             * Email
+             * Format: email
+             * @description Email аккаунта; пробелы по краям и регистр нормализуются
+             */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             * @description Текущий пароль аккаунта
+             */
+            password: string;
+        };
+        /**
+         * MealTimes
+         * @description Проверить местное время приёмов пищи в едином формате HH:mm.
+         *
+         *     Используется: ProfileRequest и UserResponse.
+         *     Параметры: breakfast/lunch/dinner/snack — строки времени 00:00–23:59.
+         *     Описывает настройки по умолчанию, не календарные даты будущих записей.
+         */
+        MealTimes: {
+            /** Breakfast */
+            breakfast: string;
+            /** Lunch */
+            lunch: string;
+            /** Dinner */
+            dinner: string;
+            /** Snack */
+            snack: string;
+        };
+        /**
+         * PasswordResetResponse
+         * @description Сообщить о смене пароля без автоматического открытия сеанса.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: status — password_reset.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        PasswordResetResponse: {
+            /**
+             * Status
+             * @default password_reset
+             * @constant
+             */
+            status: "password_reset";
+        };
+        /**
+         * ProfileRequest
+         * @description Ограничить обновление профиля только настройками пользователя.
+         *
+         *     Используется: PUT /users/me перед UserService.
+         *     Параметры: display_name — имя до 100 символов; timezone — IANA-пояс; meal_times — MealTimes.
+         *     Дополнительные поля запрещены; роль, email и владелец через эту форму не меняются.
+         */
+        ProfileRequest: {
+            /**
+             * Displayname
+             * @description Отображаемое имя; пробелы по краям удаляются
+             */
+            displayName: string;
+            /**
+             * Timezone
+             * @description Часовой пояс IANA, например Europe/Moscow
+             */
+            timezone: string;
+            /** @description Время приёмов пищи по умолчанию в местном времени HH:mm */
+            mealTimes: components["schemas"]["MealTimes"];
+        };
+        /**
+         * RegisterRequest
+         * @description Проверить форму регистрации до обращения к аккаунту в БД.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: email — адрес; password — SecretStr длиной 12–128.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        RegisterRequest: {
+            /**
+             * Email
+             * Format: email
+             * @description Email аккаунта; пробелы по краям и регистр нормализуются
+             */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             * @description Пароль: от 12 до 128 символов
+             */
+            password: string;
+        };
+        /**
+         * ResendRequest
+         * @description Привязать повторную отправку к уже начатой операции.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: challenge_id — UUID подтверждения, произвольный email не принимается.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        ResendRequest: {
+            /**
+             * Challengeid
+             * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
+             */
+            challengeId: string;
+        };
+        /**
+         * ResetPasswordRequest
+         * @description Проверить форму смены пароля по коду восстановления.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: challenge_id/code — операция и код; new_password — SecretStr длиной 12–128.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        ResetPasswordRequest: {
+            /**
+             * Challengeid
+             * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
+             */
+            challengeId: string;
+            /**
+             * Code
+             * @description Одноразовый шестизначный код из письма
+             */
+            code: string;
+            /**
+             * Newpassword
+             * Format: password
+             * @description Пароль: от 12 до 128 символов
+             */
+            newPassword: string;
+        };
+        /**
+         * TokenResponse
+         * @description Описать успешную авторизацию и access без раскрытия refresh в JSON.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: status/token_type — метки; access_token — JWT; expires_in/expires_at — срок;
+         *     user_id — UUID.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        TokenResponse: {
+            /**
+             * Status
+             * @default authenticated
+             * @constant
+             */
+            status: "authenticated";
+            /** Accesstoken */
+            accessToken: string;
+            /**
+             * Tokentype
+             * @default Bearer
+             * @constant
+             */
+            tokenType: "Bearer";
+            /** Expiresin */
+            expiresIn: number;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+        };
+        /**
+         * UserResponse
+         * @description Выдать публичный профиль без пароля и внутренних сеансов.
+         *
+         *     Используется: GET/PUT /users/me.
+         *     Параметры: id/email/email_verified_at/role — аккаунт; display_name/timezone/meal_times —
+         *     настройки; revision — версия.
+         *     Pydantic сериализует разрешённые поля, в том числе из ORM User.
+         */
+        UserResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /**
+             * Emailverifiedat
+             * Format: date-time
+             */
+            emailVerifiedAt: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "USER" | "ADMIN";
+            /** Displayname */
+            displayName: string;
+            /** Timezone */
+            timezone: string;
+            /** @description Время приёмов пищи по умолчанию в местном времени HH:mm */
+            mealTimes: components["schemas"]["MealTimes"];
+            /** Revision */
+            revision: number;
+        };
+        /**
+         * VerificationRequired
+         * @description Направить владельца неподтверждённого аккаунта к проверке email без access.
+         *
+         *     Используется: auth.router и OpenAPI.
+         *     Параметры: поля ChallengeResponse и status=email_verification_required.
+         *     Описывает форму данных; состояние аккаунта и сеанса проверяет AuthService.
+         */
+        VerificationRequired: {
+            /**
+             * Challengeid
+             * Format: uuid
+             * @description ID операции подтверждения или восстановления, выданный API
+             */
+            challengeId: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /**
+             * Resendavailableat
+             * Format: date-time
+             */
+            resendAvailableAt: string;
+            /**
+             * Status
+             * @default email_verification_required
+             * @constant
+             */
+            status: "email_verification_required";
         };
     };
     responses: never;
@@ -79,6 +708,900 @@ export interface operations {
                 };
             };
             /** @description PostgreSQL is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    csrf_api_v1_auth_csrf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsrfResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    register_api_v1_auth_register_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+                "x-csrf-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    verify_email_api_v1_auth_verify_email_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+                "x-csrf-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    resend_api_v1_auth_verification_resend_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+                "x-csrf-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    login_api_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+                "x-csrf-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"] | components["schemas"]["VerificationRequired"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    refresh_api_v1_auth_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+                "x-csrf-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+                "x-csrf-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    forgot_password_api_v1_auth_password_forgot_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+                "x-csrf-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    reset_password_api_v1_auth_password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                origin?: string | null;
+                "x-csrf-token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    me_api_v1_users_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_me_api_v1_users_me_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag последнего GET /users/me, например "profile-1" */
+                "if-match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

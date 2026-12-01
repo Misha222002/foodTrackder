@@ -1,4 +1,11 @@
-"""Export the contract without connecting to PostgreSQL."""
+"""Сформировать контракт HTTP API из реально подключённых маршрутов и DTO.
+
+Когда нужен: после изменения ручек или схем, чтобы frontend получил актуальные типы.
+Решает проблему рассинхронизации описанного контракта и кода сервера.
+Запуск из backend/: uv run python scripts/export_openapi.py; --check только сверяет файл.
+Без --check обновляет backend/openapi.json. Подключение к БД и отправка писем не нужны.
+После экспорта выполнить npm run api:generate из frontend/.
+"""
 
 import argparse
 import json

@@ -13,10 +13,16 @@ from food_tracker.main import create_app
 @pytest.mark.anyio
 @pytest.mark.parametrize("database_available", [True, False])
 async def test_health_contract(database_available):
+    """Проверить health 200/503 с безопасным JSON и совпадающим requestId.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: database_available — параметр доступности подставной БД.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     session = AsyncMock()
     if not database_available:
         session.execute.side_effect = OperationalError("SELECT 1", {}, Exception("secret DSN"))
-    app = create_app()
+    app = create_app(Settings(mail_worker_enabled=False))
     app.dependency_overrides[get_session] = lambda: session
     async with (
         app.router.lifespan_context(app),
@@ -38,7 +44,13 @@ async def test_health_contract(database_available):
 
 
 def test_openapi_exposes_success_and_error_without_database():
-    schema = create_app().openapi()
+    """Проверить экспорт health-контракта без соединения с PostgreSQL.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: нет внешних аргументов.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
+    schema = create_app(Settings(mail_worker_enabled=False)).openapi()
     operation = schema["paths"]["/api/v1/health"]["get"]
     assert operation["operationId"] == "get_health"
     assert set(operation["responses"]) == {"200", "503"}
@@ -46,6 +58,12 @@ def test_openapi_exposes_success_and_error_without_database():
 
 
 def test_configuration_accepts_only_selected_postgres_driver(monkeypatch):
+    """Проверить отказ Settings при URL с неподходящим драйвером PostgreSQL.
+
+    Используется: pytest, в том числе параметризованные случаи.
+    Параметры: monkeypatch — fixture для временной подмены окружения/SMTP.
+    Проверяет результат assertions; ресурсы и окружение восстанавливают fixtures.
+    """
     monkeypatch.setenv("FOOD_TRACKER_DATABASE_URL", "postgresql://localhost/test")
     with pytest.raises(ValueError, match="postgresql\\+psycopg"):
         Settings(_env_file=None)

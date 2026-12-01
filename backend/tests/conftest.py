@@ -13,11 +13,24 @@ BACKEND = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def anyio_backend():
+    """Выбрать asyncio для всех async-тестов AnyIO.
+
+    Используется: pytest/AnyIO.
+    Параметры: нет внешних аргументов.
+    Возвращает имя backend, не открывая внешних ресурсов.
+    """
     return "asyncio"
 
 
 @pytest.fixture
 def migrated_database_url():
+    """Изолировать интеграционные тесты в своей случайной PostgreSQL-БД.
+
+    Используется: интеграционные fixtures.
+    Параметры: нет внешних аргументов.
+    Читает TEST_DATABASE_URL, создаёт/мигрирует БД; после yield удаляет только её, без URL
+    пропускает тест.
+    """
     admin_url = os.environ.get("TEST_DATABASE_URL")
     if not admin_url:
         pytest.skip("Set TEST_DATABASE_URL to a disposable PostgreSQL server with CREATEDB")
@@ -31,6 +44,13 @@ def migrated_database_url():
     try:
 
         def migrate(revision):
+            """Выполнить Alembic только на БД текущего теста.
+
+            Используется: fixture migrated_database_url.
+            Параметры: revision — список аргументов Alembic (например upgrade/head).
+            Возвращает None, при ошибке команды поднимает исключение; URL передаётся дочернему
+            процессу.
+            """
             subprocess.run(
                 [str(BACKEND / ".venv/bin/alembic"), *revision],
                 cwd=BACKEND,
